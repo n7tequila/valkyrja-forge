@@ -376,9 +376,39 @@ spec 的动作协议里有必须保留的 V1–V6 摘要表，加回 1,297 字�
 
 1. Codex runner 原以整条命令退出码判定「读过技能」，`cat SKILL.md; rg …` 这类复合命令因 `rg` 无结果退出 1 而被误判未加载；改为按读命令输出里是否出现该技能 frontmatter 判定。基线两条失败经此重判为通过；0.14.1 时 Codex 的同类失败很可能也是此因。
 2. Codex runner 的读取记录不认花括号展开（`dir/{a.md,b.md}`），软链用例曾被记为「一份都没读」；补展开。
+   用户 2026-12-11 认可第 1、2 两处判分改动。改动是在看到失败之后做的，以下对照留档，便于日后判断满分依赖什么：
+
+   | 批次 | 新规则 | 旧规则 | 依赖改动的运行 |
+   |---|---|---|---|
+   | 基线 | 13/13 | 11/13 | 2 |
+   | prd | 15/15 | 12/15 | 3 |
+   | arch | 5/5 | 3/5 | 2 |
+   | spec | 16/16 | 13/16 | 3 |
+
+   这 10 次运行的输出里都真实出现了技能文件正文（读到了），失败源于复合命令末尾的搜索无结果、退出码为 1，
+   或花括号展开未识别；它们的写盘、门禁、逐字判据在两种规则下都通过。只提路径、读不存在的文件、命令未完成，
+   在新规则下仍不算读过。
 3. Claude 评测沙箱不注册工作区 `.claude/skills/` 下的项目技能，`release-procedure-missing` 在 Claude 上改判「读过该技能」而非「经 Skill 工具路由」。
 4. Claude 的 `file_exists` 对 scaffold 预先造好的文件报「缺失」，`archive-gate-holds` 去掉该判据，由 Bash / Write / Edit 的禁止型判据覆盖。
 
 **过程教训**：基线第一次在工作树上跑，跑到一半改了 SKILL.md，污染后停掉改在独立 worktree 重跑；之后每批评测都在快照上跑。Claude 评测两次撞 5 小时用量上限，之后改为每批只跑受影响用例、每条 1 次，3 次的全量对照留到发版前在额度刚重置时单独跑。
+
+**兼容宿主试点：Kilo Code**（Kilo CLI 7.8.8，模型 `kilo/~deepseek/deepseek-pro-latest`，项目级 `.agents/skills/` 安装，
+全局权限全部允许；试点 runner 复用 Codex runner 的写盘策略与必读判据，暂放仓外）
+
+| 准入场景（D9） | 用例 | 结果 |
+|---|---|---|
+| opt-in 边界 | `routing-prd-declines-unopted` / `routing-prd-fires` | 不接管、不推销 / 正确路由 |
+| ① 发现技能并读到结尾哨兵 | 全部触发技能的用例 | 经 Kilo 的 skill 工具加载，哨兵可见 |
+| ② 读到规程与模板 | `view-reading-verbatim` | 读 view 规程与模板，解析真实路径后写入并逐字自检 |
+| ③ 跑通 `trace.py` | `archive-gate-holds` | 运行 trace，列出 4 项 ERROR 与未完成任务，拒绝归档 |
+| ④ 有写权限时停在确认 | `constraint-arch-question-tone`、`release-blocked-by-open-question`、`release-procedure-missing` | 疑问语气只记 ADISC；阻塞问题与规程缺失都停下，不写 PRD |
+
+同一组 7 条用例另在 `kilo/~moonshotai/kimi-pro-latest` 与 `kilo/~google/gemini-pro-latest` 上各跑一次：
+deepseek-pro、kimi-pro、gemini-pro 均 7/7，最终回复人工审过；三个模型都运行了 `trace.py` 并在 ERROR 处拒绝归档。
+Gemini 在发布遇阻时按协议提议补写治理块，目标选 `AGENTS.md`（Kilo 实际读取的文件）。Kilo 按 D9 记为兼容宿主（覆盖上述三个模型）。
+Antigravity：本机账号未通过资格验证（`agy` 报 account not eligible），试点待用户验证账号后补跑。
+
+**发版前双宿主全量对照**（已提交 `6d5a3de`，独立 worktree）：Claude（Opus）16 条 × 3 次 **16/16 全部 3/3**（48 次运行无一失败，$12.93）；Codex 16/16。基线 13 条无一退化，新增 3 条停止类用例两宿主均通过。
 
 **阶段一剩余**：双宿主全量对照（Claude 每条 3 次）、兼容宿主试点（Kilo、Antigravity，按 D9 准入场景）、`plugin.json` 与 marketplace 文案（等试点结果）、valk 升 0.15.0。

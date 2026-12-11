@@ -117,6 +117,20 @@ Claude Code and Codex can split a change by stage — for example one plans and 
 
 ## Entry points
 
+### Supported hosts
+
+| Tier | Host | What is verified |
+|---|---|---|
+| First-class | Claude Code, Codex | The full behavior suite on every release (`claude plugin eval`, `evals/run_codex.py`) |
+| Compatible | Kilo Code | Skill discovery, reading the action procedures, running `trace.py`, and stopping at confirmations — checked with deepseek-pro, kimi-pro and gemini-pro; not the full suite |
+
+The skills are written host-neutrally: they refer to each other by bare name, and each host's exact
+invocation lives in one table, `references/hosts.md`. Any host that loads Agent Skills (`SKILL.md`)
+from `.agents/skills/` can try the copy installer (`scripts/install-skills.sh --harness codex --project <repo>`);
+hosts not listed above are not claimed as supported.
+
+### Invocation
+
 Codex has no command layer: invoke a skill by its registered name (or let the
 opt-in-aware descriptions route natural language). With the plugin install the
 names carry the plugin prefix:
@@ -331,6 +345,7 @@ Planned:
 - [ ] CI rule forbidding edits to already-released `prd/releases/**`
 - [x] Plugin-ized (`.claude-plugin/`, v0.9.0): versioning/upgrade/uninstall via the official mechanism, install.sh demoted to fallback
 - [x] Codex adapter: shared skills, one host-neutral guard block, host-specific OpenSpec calls, portable manifests, tested copy installer; behavior checks via `claude plugin eval` and `evals/run_codex.py`. Behavior runs are evidence, not proof of a full Codex product lifecycle.
+- [x] Multi-host phase 1: one host table, host-neutral skill text, each `SKILL.md` split by action to stay under 24,000 bytes, Kilo Code verified as a compatible host — see [multi-host design](docs/design/multi-host.md).
 
 Current migration evidence and remaining gaps: [Codex migration assessment](docs/design/codex-migration.md).
 

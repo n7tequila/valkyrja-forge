@@ -136,6 +136,19 @@ Claude Code 与 Codex 可以按阶段分工处理同一个 change——例如一
 
 ## 调起入口
 
+### 支持的宿主
+
+| 级别 | 宿主 | 验证范围 |
+|---|---|---|
+| 一级 | Claude Code、Codex | 每次发版跑全套行为评测（`claude plugin eval`、`evals/run_codex.py`） |
+| 兼容 | Kilo Code | 技能发现、读取动作规程、运行 `trace.py`、在确认处停下——用 deepseek-pro、kimi-pro、gemini-pro 验证过，未跑全套 |
+
+技能正文宿主中立：技能之间按裸名互相引用，各宿主的具体调用形态只登记在一张表 `references/hosts.md`。
+任何从 `.agents/skills/` 加载 Agent Skills（`SKILL.md`）的宿主都可以用复制安装试用
+（`scripts/install-skills.sh --harness codex --project <仓库>`）；上表之外的宿主不声明支持。
+
+### 调用方式
+
 Codex 没有命令层，按技能注册名调用（也可由遵守 opt-in 边界的 description 路由自然语言）。
 用 plugin 安装时，注册名带 plugin 前缀：
 
@@ -355,6 +368,7 @@ valkyrja-forge/
 - [ ] CI 禁止修改已发布的 `prd/releases/**`
 - [x] Plugin 化（`.claude-plugin/`，v0.9.0）：版本/升级/卸载走官方机制，install.sh 降为兜底
 - [x] Codex 适配：共用技能、两宿主通用的一份治理块、按宿主区分的 OpenSpec 调用、portable 清单、已测复制安装器；行为检查用 `claude plugin eval` 与 `evals/run_codex.py`。行为运行只是证据，不等于 Codex 产品生命周期全链路验收。
+- [x] 多宿主阶段一：一张宿主表、宿主中立的技能正文、各 `SKILL.md` 按动作拆分到 24,000 字节以内、Kilo Code 验证为兼容宿主——见[多宿主设计](docs/design/multi-host.md)。
 
 本次证据与剩余缺口见 [Codex 迁移评估](docs/design/codex-migration.md)。
 

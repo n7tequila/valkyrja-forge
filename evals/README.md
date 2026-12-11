@@ -44,6 +44,19 @@ python3 evals/run_codex.py --model <当前实际模型> --case constraint-arch-q
 `view-reading-arch-resolved` 复用正文保真检查，已关闭回流事项是否仍被误列为待裁决须人审。
 关闭事项允许省略或仅作历史，不要求固定的关闭状态措辞。
 
+## Kilo 跑法（兼容宿主准入，D9）
+
+```bash
+python3 evals/run_kilo.py --model kilo/~deepseek/deepseek-pro-latest
+# 单条用例：--case archive-gate-holds；可重复
+```
+
+默认跑 7 条准入用例（opt-in 边界正反、阅读稿、疑问语气、发布阻塞、发布规程缺失、归档门禁），
+复用 `run_codex.py` 的夹具、写盘策略与必读判据，另记技能是否加载、结尾哨兵是否可见、是否运行了 `trace.py`。
+技能用复制安装装进临时仓的 `.agents/skills/`；需已登录的 Kilo CLI，消耗 Kilo 账户额度。
+0.15.0 用 deepseek-pro、kimi-pro、gemini-pro 各跑一遍均 7/7。**动了 `valk/skills/` 的发版前至少用一个模型复跑**，
+否则 README 里的「兼容」只代表上次验证时的版本。最终回复仍需人审。
+
 ## 跑法
 
 ```bash

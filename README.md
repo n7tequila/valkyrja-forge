@@ -122,7 +122,7 @@ Claude Code and Codex can split a change by stage — for example one plans and 
 | Tier | Host | What is verified |
 |---|---|---|
 | First-class | Claude Code, Codex | The full behavior suite on every release (`claude plugin eval`, `evals/run_codex.py`) |
-| Compatible | Kilo Code | Skill discovery, reading the action procedures, running `trace.py`, and stopping at confirmations — checked with deepseek-pro, kimi-pro and gemini-pro; not the full suite |
+| Compatible | Kilo Code | Skill discovery, reading the action procedures, running `trace.py`, and stopping at confirmations — checked with deepseek-pro, kimi-pro and gemini-pro via `evals/run_kilo.py`, rerun before releases that change the skills; not the full suite |
 
 The skills are written host-neutrally: they refer to each other by bare name, and each host's exact
 invocation lives in one table, `references/hosts.md`. Any host that loads Agent Skills (`SKILL.md`)

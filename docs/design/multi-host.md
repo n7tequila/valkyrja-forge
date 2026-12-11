@@ -412,3 +412,33 @@ Antigravity：本机账号未通过资格验证（`agy` 报 account not eligible
 **发版前双宿主全量对照**（已提交 `6d5a3de`，独立 worktree）：Claude（Opus）16 条 × 3 次 **16/16 全部 3/3**（48 次运行无一失败，$12.93）；Codex 16/16。基线 13 条无一退化，新增 3 条停止类用例两宿主均通过。
 
 **阶段一剩余**：双宿主全量对照（Claude 每条 3 次）、兼容宿主试点（Kilo、Antigravity，按 D9 准入场景）、`plugin.json` 与 marketplace 文案（等试点结果）、valk 升 0.15.0。
+
+## 14. 阶段二、三实施记录（2026-12-11）
+
+**阶段二**（D6、D7、D10）
+
+- 治理块模板改由 `valk/shared/guard-block.md` 同步生成（三份副本逐字一致的测试保留）；块正文未改，已写入的块仍判为与模板一致。
+  头部写入规则改为：正文只写仓根 `AGENTS.md`；Claude Code 经 valk 独占的 `.claude/rules/valkyrja.md`（方案 A 导入 / 方案 B 写正文）；
+  用户的 `CLAUDE.md` 永不改动；用户自写的导入、`CLAUDE.md` 软链等已能读到块的情形不写载体；不建议 `AGENTS.override.md`；老项目两步迁移。
+- 检查器 `tools/guard_check.py`（来源 `valk/shared/`，同步进三个技能）只读报告两层证据，退出码 0 / 1 / 2；三个技能的 check 规程改为调用它；
+  11 项单测覆盖各种仓库形态（含注释里的导入不生效、方案 B 漂移、旧位置迁移、override 警告）。
+- arch 约定目录新增 `conv-agent-instructions-layering`（自愿采纳，采纳后 check 提示 AGENTS.md 里疑似宿主专属的指令）。
+- 私有约定库默认路径改为 `~/.agents/valkyrja/catalog/`，旧 `~/.claude/valkyrja/catalog/` 继续兼容并提示迁移，两处同名时报歧义。
+
+**真实冒烟**（受信目录临时仓，已有用户 `CLAUDE.md` 的需求工作区）：
+
+| 宿主 | 提议轮 | 确认轮 |
+|---|---|---|
+| Claude Code（sonnet） | 跑检查器、提出 AGENTS.md + 方案 A、写明不改 `CLAUDE.md`、停下等确认，零写入 | `AGENTS.md` 写成；`.claude/rules/valkyrja.md` 被 Claude Code 的 `.claude/` 写入保护拦下（非交互模式放不开），模型如实报告、给出用户自建命令、不绕过、不改 `CLAUDE.md`；用户建文件后检查器通过 |
+| Codex（gpt-6.2-sol） | 同上 | 两个文件写成，`CLAUDE.md` 未改，模型自行复跑检查器通过 |
+| Codex：旧块在 `CLAUDE.md` 的老项目 | 只读报告迁移顺序（先补新路线、复检后再单独确认清理旧块），零写入 | — |
+
+据此在模板中补写：`.claude/` 写入会单独弹权限确认，被拦时如实报告并给出用户可自行执行的命令，不绕过、不改道。
+
+**阶段三**（D3、D5）
+
+- `--harness agents`：与 `codex` 相同目标（`.agents/skills/`，skills-only），不创建其他宿主目录。
+- **D5 的另一半暂不做**：`--harness claude` 改为「真身进 `.agents/skills/`、`.claude/skills/` 建软链」会改变已有用户的安装结果——
+  `--system` 时真身落到 `~/.agents/skills/`，已装 Codex plugin 的机器会双注册。`agents` 已满足多宿主共用一棵树的需求，Claude 走 plugin。
+- `npx skills`：本地子路径与远程 `n7tequila/valkyrja-forge/valk/skills` 均只列出 valk 的 3 个技能（skills 1.10.1）；实装后规程、模板、
+  `trace.py`、`guard_check.py` 齐全，只写 `.agents/skills/` 与 `skills-lock.json`。README 中英文新增安装说明，强调必须带子路径。

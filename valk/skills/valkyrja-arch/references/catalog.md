@@ -13,7 +13,9 @@
 （不受 skill 升级覆盖）。私有源按三步定位：
 1. adopt 时显式给出的源路径；
 2. 设了环境变量 `VALKYRJA_CATALOG_ROOT` 时只认 `$VALKYRJA_CATALOG_ROOT/<源名>/`；
-3. 否则为 `~/.claude/valkyrja/catalog/<源名>/`——两个宿主共用，Codex 同样读这里。
+3. 否则依次看默认位置 `~/.agents/valkyrja/catalog/<源名>/` 与旧位置 `~/.claude/valkyrja/catalog/<源名>/`
+   （0.15 及以前的默认，继续兼容；用到时提示迁到默认位置）。两处都有同名源时报告歧义，不挑一份用。
+   宿主沙箱读不到用户目录时，用 `VALKYRJA_CATALOG_ROOT` 指向工作区内路径，或按「源不可达」显式跳过。
 
 所指定的位置不可达时直接报告，不偷偷换到别处找同名源。
 

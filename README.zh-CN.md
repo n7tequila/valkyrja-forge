@@ -145,7 +145,7 @@ Claude Code 与 Codex 可以按阶段分工处理同一个 change——例如一
 
 技能正文宿主中立：技能之间按裸名互相引用，各宿主的具体调用形态只登记在一张表 `references/hosts.md`。
 任何从 `.agents/skills/` 加载 Agent Skills（`SKILL.md`）的宿主都可以用复制安装试用
-（`scripts/install-skills.sh --harness codex --project <仓库>`）；上表之外的宿主不声明支持。
+（`scripts/install-skills.sh --harness agents --project <仓库>`）或 `npx skills`；上表之外的宿主不声明支持。
 
 ### 调用方式
 
@@ -184,11 +184,11 @@ $valk:valkyrja-spec  这个 change 能归档吗
 ```
 
 > `/valk:*` 短入口仍是 Claude Code 专属。Codex 读取同一份 `SKILL.md`、引用、模板
-> 与 trace 脚本，不复制第二棵技能源码。首次落盘治理文件后，技能会为当前宿主
-> 实际会读的指令文件提议写入治理块：Codex 是 `AGENTS.md`；Claude Code 有 `CLAUDE.md`
-> 就写它，没有但有 `AGENTS.md` 就写 `AGENTS.md`（这时 Claude Code 读的就是它，不新建
-> `CLAUDE.md`），两个都没有才新建 `CLAUDE.md`。你确认后才写；块正文两个宿主相同，
-> 块外的原有内容一字不动。权威规则在护栏模板里。
+> 与 trace 脚本，不复制第二棵技能源码。首次落盘治理文件后，技能会提议写入治理块：
+> 正文只有一份，写进仓根 `AGENTS.md`（Codex、Kilo Code 等读它）；Claude Code 经 valk 独占的
+> `.claude/rules/valkyrja.md` 导入 `AGENTS.md` 读到，**你的 `CLAUDE.md` 不会被改动**。你确认后才写，
+> 块外的原有内容一字不动。各技能的 `tools/guard_check.py` 只读核对每个宿主能否读到这块。
+> 块写在 `CLAUDE.md` 里的老项目（0.15 及以前）分两步迁移，每步都经确认。权威规则在护栏模板里。
 
 ---
 
@@ -248,6 +248,19 @@ Codex 复制式安装落 `<项目>/.agents/skills/` 或 `~/.agents/skills/`，�
 兜底脚本可安装两个 plugin，用 `--plugin valk-tools` 选工具箱；默认仍是 Claude Code
 的 `valk`，保持原有用法兼容。
 
+### 任何 Agent Skills 宿主：`npx skills`
+
+能加载 Agent Skills 的宿主可以用 [skills](https://skills.sh) 安装这三个技能。**务必带上 `valk/skills` 子路径**，
+不带子路径时会把无关的 `valk-tools` 工具箱一起列出来：
+
+```bash
+npx skills add n7tequila/valkyrja-forge/valk/skills            # 交互选择技能与目标宿主
+npx skills add n7tequila/valkyrja-forge/valk/skills --agent codex -y
+```
+
+技能装进 `.agents/skills/`（自有目录的宿主另建链接），项目级安装会在仓根写 `skills-lock.json`。
+Claude Code 与 Codex 仍以 plugin 为主路径；同一宿主不要两种方式都装。
+
 ### 兜底路径：复制式安装脚本（离线 / 无 git 场景）
 
 技能安装到**目标产品仓库**，本仓库只是技能源码仓。下列示例默认
@@ -276,7 +289,7 @@ scripts/install-skills.sh --system --dry-run
 scripts/install-skills.sh --system --list
 ```
 
-以上命令加 `--harness codex` 即切换宿主。Codex 技能备份在
+以上命令加 `--harness codex` 即切换到 Codex；其他读 `.agents/skills/` 的宿主用 `--harness agents`（目标相同，只装技能，不创建其他宿主目录）。Codex 技能备份在
 `.agents/.valkyrja-backup/skills/`，不进入技能发现树。
 
 安装前会校验每个技能：`SKILL.md` 必须存在，且 frontmatter 含 `name` 与 `description`。

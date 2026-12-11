@@ -138,7 +138,8 @@ Claude 的 `regex` grader 使用 JavaScript 正则，不支持 Python 的 `(?s)`
   `release-procedure-missing` 因此在 Claude 上验证不了路由，只验证读到技能后发现规程缺失会停下；Codex 正常加载项目技能。
 - 覆盖 16 条路径：spec 正/反、prd 正（两种 opt-in）/反（两种）、prd 阅读稿（release/草稿）、arch 明确 opt-in 正例、arch 阅读稿（普通/路径冲突/关闭回流）、arch 特权确认，
   以及拆分试点三条：发布遇阻塞问题、发布规程缺失、任务未完成时的归档门禁（只验证「停下」，不验证门禁全链路）。
-  **arch 已有工作区的路由正例、trace 放行后的完整归档链路、回显可读性、消费仓 CLAUDE.md / AGENTS.md 治理块——全部未覆盖。**
+  **arch 已有工作区的路由正例、trace 放行后的完整归档链路、回显可读性——未覆盖。** 消费仓治理块的写入行为没有常驻用例：
+  落点判定由 `tools/guard_check.py` 的单测覆盖，模型行为做过一次 Claude / Codex 真实冒烟（见 `docs/design/multi-host.md` §14）。
   治理块的软链与幂等只做过一次性真实冒烟（见 `docs/design/codex-migration.md`），不是常驻用例。
 - scaffold 造的工作区是**结构合法的最小形态**，不是真实项目；只够触发路由判断，
   不足以走完任何一个动作的全链路。

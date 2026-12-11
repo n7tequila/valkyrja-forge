@@ -9,8 +9,9 @@
 `Sources:` 行格式契约（全 change 与主 spec）；`Requirement Authority` 块格式；
 FRID 类型合法性；计划外 change；基线引用完整性；
 **对已归档 change 补跑 V4/V6 类追溯检查**；
-**当前宿主实际会读的指令文件里的 valkyrja 治理块**——读哪个文件、块算不算已在，按
-`templates/guard-block.md` 头部判定；缺失或被外部工具抹掉时报 `[需人工处理]` 并提议补写
+**各宿主能否读到 valkyrja 治理块**——运行 `python3 "<当前技能目录>/tools/guard_check.py" .`，按其报告分层出示
+（内容一致 / 按已知规则会被加载；本次会话是否加载脚本证明不了），写入规则以 `templates/guard-block.md` 头部为准；
+缺失或被外部工具抹掉时报 `[需人工处理]` 并提议补写
 （经确认落盘）；旧版块与标记异常只报告、不自动改。
 
 > **能力边界（不得含糊）**：本技能**无法**判定一个已归档 change 当初是否跑过 trace——

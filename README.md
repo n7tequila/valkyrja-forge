@@ -126,7 +126,7 @@ Claude Code and Codex can split a change by stage — for example one plans and 
 
 The skills are written host-neutrally: they refer to each other by bare name, and each host's exact
 invocation lives in one table, `references/hosts.md`. Any host that loads Agent Skills (`SKILL.md`)
-from `.agents/skills/` can try the copy installer (`scripts/install-skills.sh --harness codex --project <repo>`);
+from `.agents/skills/` can try the copy installer (`scripts/install-skills.sh --harness agents --project <repo>`) or `npx skills`;
 hosts not listed above are not claimed as supported.
 
 ### Invocation
@@ -168,12 +168,13 @@ They are deliberately thin — pure delegation with no routing logic of their ow
 
 > The short `/valk:*` aliases remain Claude Code-specific. Codex consumes the same
 > `SKILL.md`, references, templates and trace script, with no duplicate skill tree.
-> After the first governance files land, the skill proposes a guard block for the
-> instruction file the active host actually reads — `AGENTS.md` for Codex; for Claude
-> Code, `CLAUDE.md` if it exists, otherwise an existing `AGENTS.md` (Claude Code reads it
-> then, so no `CLAUDE.md` is created), and a new `CLAUDE.md` only when neither exists —
-> and writes it only after you confirm. The block text is the same for both hosts;
-> everything outside it is untouched. The guard template holds the authoritative rule.
+> After the first governance files land, the skill proposes a guard block. Its single copy goes into
+> the repository's `AGENTS.md`, which Codex, Kilo Code and similar hosts read; Claude Code reaches it
+> through a valk-owned `.claude/rules/valkyrja.md` that imports `AGENTS.md` — your `CLAUDE.md` is never
+> edited. Nothing is written until you confirm, and everything outside the block is untouched.
+> `tools/guard_check.py` in each skill reports, read-only, whether every host can read the block.
+> Projects that kept the block in `CLAUDE.md` (0.15 and earlier) are migrated in two confirmed steps.
+> The guard template holds the authoritative rule.
 
 ---
 
@@ -238,6 +239,20 @@ See [valk-tools/README.md](valk-tools/README.md).
 The fallback installer covers either plugin; select the toolbox with
 `--plugin valk-tools`. The default remains `valk` on Claude Code for compatibility.
 
+### Any Agent Skills host: `npx skills`
+
+Hosts that load Agent Skills can install the three skills with [skills](https://skills.sh). Always give
+the `valk/skills` sub-path; the bare repository also lists the unrelated `valk-tools` toolbox:
+
+```bash
+npx skills add n7tequila/valkyrja-forge/valk/skills            # pick skills and target agents interactively
+npx skills add n7tequila/valkyrja-forge/valk/skills --agent codex -y
+```
+
+The skills land in `.agents/skills/` (plus links for agents with their own folder), and a project
+install writes `skills-lock.json` at the repository root. The plugin remains the primary path for
+Claude Code and Codex; do not install the same skills both ways on one host.
+
 ### Fallback path: copy-based installer (offline / no-git scenarios)
 
 Skills install into your **target product repository** — this repo is only the source.
@@ -267,7 +282,7 @@ scripts/install-skills.sh --system --dry-run
 scripts/install-skills.sh --system --list
 ```
 
-Add `--harness codex` to these commands for Codex. Codex skill backups live under
+Add `--harness codex` to these commands for Codex, or `--harness agents` for any other host that reads `.agents/skills/` (same target, skills only, no other host folder is created). Codex skill backups live under
 `.agents/.valkyrja-backup/skills/`, outside the skill discovery tree.
 
 Before installing, each skill is validated: `SKILL.md` must exist and its frontmatter must carry `name` and `description`. Anything failing that is skipped with an error, without affecting the rest. The script deliberately has no version tracking or uninstall — those are the plugin path's job, and the fallback does not re-invent them.

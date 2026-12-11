@@ -60,6 +60,13 @@ class InstallSkillsTests(unittest.TestCase):
         self.assertFalse((self.project / ".agents/commands").exists())
         self.assertFalse((self.project / ".claude").exists())
 
+    def test_agents_harness_matches_codex_and_touches_no_other_host(self):
+        self.run_installer("--harness", "agents", "--project", self.project)
+        self.assertEqual(self.installed_names(self.project / ".agents"), VALK_SKILLS)
+        self.assertFalse((self.project / ".agents/commands").exists())
+        self.assertFalse((self.project / ".claude").exists())
+        self.assertTrue((self.project / ".agents/skills/valkyrja-spec/tools/guard_check.py").is_file())
+
     def test_codex_tools_plugin(self):
         self.run_installer("--harness", "codex", "--plugin", "valk-tools")
         self.assertEqual(self.installed_names(self.project / ".agents"), TOOLS_SKILLS)

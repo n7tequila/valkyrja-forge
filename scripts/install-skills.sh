@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# install-skills.sh — 将本仓库 valk 或 valk-tools 的 skills 安装到 Claude / Codex。
-# Claude 目标为 .claude/skills/，Codex 目标为 .agents/skills/。
+# install-skills.sh — 将本仓库 valk 或 valk-tools 的 skills 安装到 Claude 或共享技能树。
+# Claude 目标为 .claude/skills/；codex / agents 目标为共享的 .agents/skills/。
 #
 # 定位：**离线/无 git 场景的兜底安装路径**。主路径是官方 plugin 体系——
 #   /plugin marketplace add n7tequila/valkyrja-forge && /plugin install valk
@@ -17,7 +17,8 @@
 #   --system          安装到用户级技能目录（对本机所有项目生效）
 #
 # 选项:
-#   --harness NAME    claude（默认）或 codex；Codex 只安装技能，不安装斜杠命令
+#   --harness NAME    claude（默认）、codex 或 agents。codex 与 agents 都只把技能装进共享的
+#                      .agents/skills/（Codex、Kilo Code 等读它），不安装斜杠命令、不创建其他宿主目录
 #   --plugin NAME     valk（默认）或 valk-tools
 #   --all             安装所选 plugin 的全部 skill（未指定 skill-name 时的默认行为）
 #   --force           已存在同名 skill 时覆盖安装（不加此项遇到已安装则跳过并提示）
@@ -49,6 +50,7 @@
 #   scripts/install-skills.sh --project --dry-run --force # 预览覆盖安装会做什么
 #   scripts/install-skills.sh --harness codex --project <产品仓路径>
 #   scripts/install-skills.sh --harness codex --plugin valk-tools --system
+#   scripts/install-skills.sh --harness agents --project <产品仓路径>   # Kilo Code 等读 .agents/skills/ 的宿主
 
 set -euo pipefail
 
@@ -101,9 +103,9 @@ print_help() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --harness)
-      [[ $# -ge 2 ]] || die "--harness 需要 claude 或 codex"
+      [[ $# -ge 2 ]] || die "--harness 需要 claude、codex 或 agents"
       HARNESS="$2"
-      case "$HARNESS" in claude|codex) ;; *) die "未知 harness：${HARNESS}" ;; esac
+      case "$HARNESS" in claude|codex|agents) ;; *) die "未知 harness：${HARNESS}" ;; esac
       shift 2
       ;;
     --plugin)
@@ -165,7 +167,10 @@ SKILLS_SRC_DIR="${REPO_ROOT}/${PLUGIN}/skills"
 COMMAND_NS="$PLUGIN"
 COMMANDS_SRC_DIR="${REPO_ROOT}/${PLUGIN}/commands"
 
-if [[ "$HARNESS" == "codex" ]]; then
+# codex 与 agents 共用 .agents/skills/ 这一棵树，行为完全相同（skills-only）。
+SHARED_TREE=false
+[[ "$HARNESS" == "codex" || "$HARNESS" == "agents" ]] && SHARED_TREE=true
+if $SHARED_TREE; then
   HARNESS_DIR=".agents"
 else
   HARNESS_DIR=".claude"
@@ -179,7 +184,7 @@ fi
 
 SKILLS_DEST_DIR="${HARNESS_ROOT}/skills"
 COMMANDS_DEST_DIR="${HARNESS_ROOT}/commands/${COMMAND_NS}"
-if [[ "$HARNESS" == "codex" ]]; then
+if $SHARED_TREE; then
   SKILLS_BACKUP_DIR="${HARNESS_ROOT}/.valkyrja-backup/skills"
 else
   SKILLS_BACKUP_DIR="${SKILLS_DEST_DIR}/.backup"
@@ -216,7 +221,7 @@ if [[ $LIST_MODE -eq 1 ]]; then
     [[ $found -eq 0 ]] && c_info "（空）"
   fi
 
-  [[ "$HARNESS" == "codex" ]] && exit 0
+  $SHARED_TREE && exit 0
   c_step "已安装的斜杠命令（${COMMANDS_DEST_DIR}）"
   if [[ ! -d "$COMMANDS_DEST_DIR" ]]; then
     c_info "目录不存在，尚未安装任何命令。"

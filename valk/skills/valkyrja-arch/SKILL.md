@@ -9,16 +9,19 @@ description: 先检查准入，后决定是否读取本技能：仅当项目已�
 它与 valkyrja-prd 同构（discuss → decide 的治理形态），但决策对象从产品语义
 换成工程技术；产出被 OpenSpec 的 design.md 消费（`依据: ADEC-*`）。
 
+> 本文件最后一行是结束标记（技能名后接 `:end`）。读到的内容里没有它，说明被宿主截断：
+> 按行或分段补读剩余部分后再继续，不要凭已读部分推断其余规则。
+
 ## 宿主适配（共享协议）
 
-- **宿主取自当前会话运行环境或用户明确指定，不从文件存在性猜测**；仓库可同时有
-  `.claude/`、`.agents/`、`CLAUDE.md` 与 `AGENTS.md`。运行环境不明且将写宿主配置时先问清。
-- Claude Code 入口为 `/valk:prd`、`/valk:arch`、`/valk:spec`。Codex 没有命令层，按技能注册名调用：
-  plugin 安装为 `$valk:valkyrja-prd` 等，复制安装为 `$valkyrja-prd` 等，以 `/skills` 列出的为准；
-  委托时用已加载的技能名。
-- 读取/编辑/执行使用当前宿主提供的工具。提问可使用其可用的交互工具；
-  Codex 的结构化提问不可用或当前模式不支持时，用普通文字问句等待用户回复。
-  **没有交互工具不等于已获确认**；两种宿主的特权确认、opt-in 与跨层权威边界完全相同。
+- **宿主取自当前会话运行环境或用户明确指定，不从文件存在性猜测**；仓库可同时有多个宿主的
+  配置目录与指令文件。运行环境不明且将写宿主配置时先问清。
+- 引用技能一律写裸名（`valkyrja-prd`、`valkyrja-arch`、`valkyrja-spec`、`openspec-*`），调用时用当前宿主
+  调用技能的方式，以宿主列出的技能清单为准。给用户提示下一步入口时，在裸名之外附上
+  [references/hosts.md](references/hosts.md) 查得的当前宿主调用形态；为另一个宿主写提示词时按接手方查。
+- 读取/编辑/执行使用当前宿主提供的工具。提问可使用其可用的交互工具；没有或当前模式不支持时，
+  用普通文字问句等待用户回复。**没有交互工具不等于已获确认**；所有宿主的特权确认、opt-in
+  与跨层权威边界完全相同。
 
 ## 第一原则（宪法，8 条，优先于本文件其他一切内容）
 
@@ -165,19 +168,23 @@ docs/architecture/
 
 不要求用户输入动作名。按话语自动路由：
 
-| 用户话语特征 | 路由 |
-|---|---|
-| "从零开始"、"技术地基"、"有没有定好的框架"、"该定什么" | bootstrap（落盘步骤特权，需确认） |
-| 探讨方案、比较技术、"聊聊用什么 XX" | discuss |
-| "就用 X"、"定了"、"确认这个方案" | decide（特权，需确认） |
-| "把 catalog 的 XX 拿进来"、"按标准约定来" | adopt（特权，需确认） |
-| "定义 XX 契约"、"内容包结构定一下"、"改契约" | contract（特权，需确认） |
-| "架构现状"、"有哪些决策"、"约定都有什么" | status |
-| "生成一份给人看的阅读稿"、"把技术地基整理成文档给人看" | view（只读导出） |
-| "体检"、"检查架构工作区"、"补 CLAUDE.md / AGENTS.md 治理块" | check |
-| "生成 lint 配置"、"把约定投影到 CI" | publish（特权，需确认） |
+| 用户话语特征 | 路由 | 执行前必读 | 何时必须停 |
+|---|---|---|---|
+| "从零开始"、"技术地基"、"有没有定好的框架"、"该定什么" | bootstrap | `references/actions/bootstrap.md` | 探测、读产品约束、清点报告只读；第四步落盘是特权，决策簇逐点确认 |
+| 探讨方案、比较技术、"聊聊用什么 XX" | discuss | 本文件 | 形成增量时 checkpoint 到 ADISC；产品侧问题标「应回流上游」 |
+| "就用 X"、"定了"、"确认这个方案" | decide | 本文件 + `templates/adec.md` | 特权：回显后等确认；疑问语气只记 ADISC |
+| "把 catalog 的 XX 拿进来"、"按标准约定来" | adopt | `references/actions/adopt.md` + `references/catalog.md` | 特权；技术栈未定、requires 未满足或许可证不允许时先停 |
+| "定义 XX 契约"、"内容包结构定一下"、"改契约" | contract | `references/actions/contract.md` | 特权（最重）：回显列出已知消费方 |
+| "架构现状"、"有哪些决策"、"约定都有什么" | status | 本文件 | 只读 |
+| "生成一份给人看的阅读稿"、"把技术地基整理成文档给人看" | view | `references/actions/view.md` | 只读导出；输出真实路径冲突即停，不写任何文件 |
+| "体检"、"检查架构工作区"、"补指令文件里的治理块" | check | `references/actions/check.md` | 报告只读；自动修复与补写治理块经确认 |
+| "生成 lint 配置"、"把约定投影到 CI" | publish | `references/actions/publish.md` | 特权：回显每个将生成或修改的文件 |
 
 意图不明按 discuss 处理。**特权动作永不允许仅凭推断执行。**
+
+**必读规程**：路由到的规程在动手前读完，只读本次动作需要的那份，不预读其他动作的规程。
+读不到或读不全（文件缺失、内容截断）时，停在受影响的步骤，告诉用户缺哪份文件；
+这时出示的回显不完整，**不能作为写入授权**。
 
 ## 特权动作确认
 
@@ -189,7 +196,7 @@ docs/architecture/
 | bootstrap | 探测到的既有技术事实逐条（含来源文件）、每条的处理提议（补铸 ADEC / 仅记录）、待定奠基项及候选、**产品侧约束如何排除了哪些候选**、将铸的全部 ADEC 编号、将 adopt 的 catalog 条目 |
 | decide | ADEC 编号、结论一句话、被否备选（禁止编造）、验收可观察性判定结果（为何不属产品侧）、引用的证据（TM/ADISC/实测） |
 | adopt | catalog 条目 id 与版本、许可证 status、将做的项目化修改逐条、将铸的 ADEC 编号、落盘路径 |
-| contract | 契约名与新版本号、字段级变更、**已知消费方及破坏性影响**、配套 ADEC；`authority: external` 类**改列本仓内消费方适配点**（我方无权裁决对方，见 contract 协议 external 条款） |
+| contract | 契约名与新版本号、字段级变更、**已知消费方及破坏性影响**、配套 ADEC；`authority: external` 类**改列本仓内消费方适配点**（我方无权裁决对方，见 `references/actions/contract.md` 的 external 条款） |
 | publish | 将生成/修改的每个文件、对 openspec/config.yaml 的注入 diff、对 CI 的影响说明 |
 
 **contract 是本技能最重的特权**——契约有消费方，变更即破坏。回显必须列出
@@ -224,82 +231,9 @@ docs/architecture/
 被拒不再重复。
 回显时必须如实说明：**该块是 prompt 级提示、不是强制**，门禁仍是 trace 机检与 CI。
 
-## 各动作运行协议
+## 短动作运行协议
 
-### bootstrap（特权）——建立技术地基
-
-本技能的**入口流程**，与 valkyrja-prd 的 bootstrap 同构：
-**探测 → 清点报告 → 逐节裁决 → 落盘**。它的存在理由是——本技能必须能回答
-「**我该定什么**」，而不只是「把这个记下来」。
-前三步**只读**，可直接执行；特权与确认只针对第四步落盘。
-
-**重跑语义（幂等且只增）**：工作区已存在时，既有 ADEC / 契约 / 约定副本一律
-作为「已有技术事实」进入清点，**保留原编号**，新决策取后续号——
-ID 是身份，仓内 design.md 与源码注释都在引用它们，重编号会让这些引用
-静默指向错误的决策（引用有效但语义漂移，比幽灵引用更难发现）。
-落盘只**补缺失的文件**；已存在的 inventory.md / backlog.md 不重置，
-STATUS.md 作为派生缓存按现状重算。
-
-**空工作区的编号前置扫描**：`decisions/` 为空（或不存在）而要从 001 起编时，
-必须先**全仓扫描** `ADEC-<DOMAIN>-` 引用（含 `openspec/config.yaml` 投影、
-各 change 的 design.md、源码注释）。凡有命中即停止并要求人工处理——
-清除残留引用，或从最大被引号 +1 续编。**空号池不等于空引用池**：
-投影与引用可能在工作区之外存活（真实事故：重置后 config.yaml 旧投影使
-001/002/003 被复用为不同语义，仅查 ID 存在性的检查全数假绿）。
-
-**第一步：探测既有技术事实（只报事实，绝不推断意图）**
-
-| 探测面 | 看什么 |
-|---|---|
-| 构建与依赖 | `package.json` / `pom.xml` / `build.gradle` / `go.mod` / `pyproject.toml` / `Cargo.toml` … |
-| 目录布局 | 顶层 surface 划分、各 surface 根目录、是否 monorepo |
-| 既有规范 | linter / formatter / tsconfig / 编辑器配置、编码规范文档、`CLAUDE.md` / `AGENTS.md`——**读两种文件时均跳过 `valkyrja:begin/end` 块**：那是本套技能自己写入的治理块，不是既有事实，把它读成「项目已有 XX 约定」是自指幻觉（空白项目里没有别的事实稀释它，最易踩） |
-| CI | workflow 配置中已固化的运行时版本与检查项 |
-
-> **发现 `package.json` 里有 vue，不等于「决定用 Vue」。** 那是**既成事实**，
-> 必须问用户是否追认为决策。把探测结果直接当决策，就是在用推断替代裁决
-> （违反宪法 4）。用户另有已定但未落盘的规范时，请其指出位置后读取。
-
-**第二步：从产品侧读出技术约束**
-
-只读 `prd/releases/` 与基线，沿 `Sources:` 回溯被列出的文件（与 valkyrja-spec
-同一回溯纪律）。目标是找出**哪些 FRID 对技术选型构成硬约束**。
-没有这一步，建议就只是偏好。
-
-无任何 release 时（绿地项目先做技术地基是合法的）：本步显式记
-「**产品约束：无 release 可读**」——空约束必须与「读了但没有约束」可区分
-（机制静默失效教训）；此时按用户目标与偏好推进，并在所铸 ADEC 中标注
-这些选型日后可能被首个 release 的 NFR/SEC 挑战。
-
-**第三步：清点报告（四节；与 valkyrja-prd bootstrap 同构但不同节——
-本层多出「建议与候选」，因为给技术建议属本层职责，而 prd 层 AI 不得补需求）**
-
-| 节 | 内容 |
-|---|---|
-| 已有技术事实 | 探测到什么、来源文件、标注「建议补铸为 ADEC」或「仅记录」 |
-| 待定奠基项 | 技术栈 / 仓库代码布局 / 按栈应采纳哪些 catalog 条目 |
-| 建议与候选 | 每项 2–3 个候选，**并写明产品侧约束排除了哪些候选、依据哪条 FRID** |
-| 缺口与冲突 | 既有事实与产品约束矛盾（如既有代码依赖某能力而某 NFR 禁止它） |
-
-**建议必须给推导，不得凭喜好。** 正确形态是「NFR-X-002 禁止硬依赖 Service Worker
-→ 排除依赖 SW 的方案；DEC-X-015 要求从本地文件夹直接打开即可运行 → 倾向零运行时依赖」。
-**产品约束先收敛候选集，剩下的才是用户的偏好空间**——AI 在偏好空间内不做选择。
-
-**第四步：逐节裁决与落盘**
-
-按「多点裁决默认逐点推进」规则（见特权动作确认节）出示：决策簇按依赖顺序
-一次一个点，因果说清。**补铸与新决策同为 decide 级特权，逐条确认，
-不得批量默认通过。** 经确认后：
-
-```
-铸奠基 ADEC（技术栈 / 仓库布局，一决策一文件，frontmatter 带 foundational 标记）
-→ 按已定栈 adopt 对应 catalog 条目（走完整 adopt 管线，不跳步）
-→ 补齐缺失的 inventory.md / backlog.md / STATUS.md（已存在的不重置）
-```
-
-补铸的 ADEC：`date` 用**裁决日**（与 prd 补铸 DEC 同规），正文注明其
-**既成事实来源**（如「apply 现场决定，事后补铸」），不伪装成事前决策——
-历史不美化是宪法 5 的应有之义。
+其余动作的规程在 `references/actions/`，按意图路由表读取。
 
 ### discuss
 自由技术讨论。职责：推进比较、指出与既有 ADEC/契约/已采纳约定的冲突、
@@ -312,141 +246,16 @@ STATUS.md 作为派生缓存按现状重算。
 `superseded-by`，不删除。ADEC 可引用 TM / DEC 作证据（只读；沿产品侧
 Sources 链规则），**但权威不传递**——引用 DEC 不等于本决策变成产品承诺。
 
-### adopt（特权）
-
-**前置：采纳 stack 类条目前，技术栈必须已有有效 ADEC。** catalog 按
-`concern × stack` 两轴组织，栈未定就无从知道该取哪条轴上的条目——
-此时不得凭代码里「看起来像什么」推断，正确出口是先走 `bootstrap` 或 `decide`
-定下技术栈。通用条目（`stack: common`）不受此前置约束。
-
-**前置二：requires 闭包。** 条目 frontmatter 声明 `requires: <基础条目>` 时，
-基础条目必须已被本项目采纳（`conventions/` 有其副本）——未采纳则先走基础层
-的 adopt，**不得孤立采纳绑定层**。
-
-**第三方声明传播**：`modified: 摘编` 的第三方条目（如 MIT 来源）adopt 时，
-其完整版权与许可声明必须随副本传播到**消费仓**（`docs/architecture/NOTICE.md`
-或仓根 NOTICE），不能只在 catalog 侧留存——副本入了谁的仓，义务就跟到谁的仓。
-
-从 catalog 选用约定的完整管线（不得跳步）：
-
-```
-读 catalog 条目（内置或私有源，多源规则见 catalog 节）
-→ 核对许可证 status（license-unknown 不得采纳入仓；local-only 只可入私有项目仓）
-→ 提议项目化修改（增/删/改，逐条）→ 确认 → 落盘 conventions/（自包含副本
-+ 指纹 frontmatter，私有源带 source 标识）→ 铸 ADEC 记录采纳理由与全部偏离
-```
-
-catalog 更新**不自动同步**；`check` 发现 `adopted-from` 版本落后只提示。
-升级 = 新一轮 adopt + 新 ADEC。
-
-### contract（特权）
-定义或修订共享接口契约。新契约按 `templates/contract.md`；修订时：
-版本号 +1、Changelog 记破坏性、回显消费方影响。契约描述**接口形状与语义**
-（字段、格式、版本兼容规则），不写实现——实现属各 change 的 design/代码。
-
-**`authority: external` 类契约**（接口权威在外部系统，如对方的 CMS/收单后台）：
-修订动因只能是「我方理解变化」或「对方实际行为变化」，不是我方裁决；
-确认回显不列对对方的破坏性影响（我方无权裁决对方），改列**本仓内消费方**
-需要跟进的适配点；不得对其做「我方可演进契约」式的版本规划。
-
 ### status（只读）
 现场扫描计算：有效 ADEC / superseded 链、契约清单与各自版本、已采纳约定
 及其 adopted-from 版本、backlog 中触发条件已成立的项、
 **引用完整性摘要**（ADEC 互引、契约消费方引用的版本是否落后）。
 
-### view（阅读稿，只读导出）
-把技术地基合成一份**给人看**的阅读稿。它是派生导出物，**不是技术依据**：本技能任何动作
-都不读回它；不改任何治理文件，也不刷新 STATUS（不是状态变化）。只在用户主动要时生成。
-
-1. **现场扫描**（不看 STATUS）：decisions/、conventions/、contracts/、inventory.md、
-   backlog.md、discussions/。
-2. **还没定的只收四样**：没有 accepted 且带 `foundational: stack` / `layout` 的 ADEC
-   （地基缺口）；没被任何 accepted ADEC 引用过的 ADISC（在议，只写摘要）；ADISC 中
-   「应回流上游」且未被后续记录明确处理的条目；backlog 全部候选（不判断触发条件是否已成立）。
-   已关闭的回流事项不计入待办；若保留历史原文，须附已处理状态。
-   版本落后、投影一致性等体检结论不收，归 check。
-3. **确认输出的真实路径（独立步骤，做完才许生成与写入）**：输出路径默认
-   `docs/architecture/views/architecture.md`（覆盖旧稿），用户指定安全路径则从之。在项目根目录
-   用命令工具只读解析它的真实路径，不凭目录名判断，例如
-   `python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' docs/architecture/views/architecture.md`
-   （文件或父目录尚不存在也能解析；只跑读命令，不建目录）。按解析结果比对：不得落在
-   `docs/architecture/` 中 `views/` 以外的位置或产品侧工作区（`docs/product/initiatives/`、
-   `docs/product/baselines/`），也不得与本次读取的任何源文件是同一真实路径。
-   **冲突就停止，不写任何文件**——不替换软链、不改道写到别处——回复写明真实路径与冲突，
-   请用户换路径。命令工具不可用时同样不写，说明无法确认真实路径。
-4. **按 `templates/reading-view.md` 生成并写到第 3 步确认的路径**：分节、各节收什么与
-   逐字/摘要界线以模板为准。
-5. **落盘后用工具自检，再返回路径**（不凭记忆比对）：回复必须写明「输出的真实路径：<第 3 步
-   解析结果>」。用检索工具在生成稿里按来源原文逐条
-   精确查找 ADEC 的 Decision 段与契约的兼容规则；再查汉字旁的半角标点（正则如
-   `\p{Han}[,:;()]|[,:;()]\p{Han}`），来源那里是全角的改回全角。有出入就改回原文，改完再查一遍。
-
-### check（体检；报告只读，自动修复项另经确认执行）
-对照本 SKILL.md 契约体检：ID 正则与编号连续性；ADEC frontmatter 完备性与
-superseded 链完整性（指向的 ID 真实存在）；契约版本与 Changelog 一致性；
-采纳副本指纹完备性；`adopted-from` 版本落后（**仅提示**；带 `(source: …)`
-指纹的按 catalog 节的私有源解析顺序定位，源不可达**显式报
-「跳过（源不可达）」**，不得静默通过）；
-契约消费方引用落后版本（**仅提示**，升级是消费方 change 的决定）；
-inventory 条目所指实现的存在性（记录了路径的条目）；
-**奠基性决策齐备性**——`foundational: stack` 与 `foundational: layout`
-是否各有一条 accepted ADEC（机读判据，见「ID 与格式契约」），
-缺项报 `[需人工处理]` 并建议跑 `bootstrap`；已定栈有对应 catalog 条目
-而未采纳的**仅提示**（少量甚至零采纳可以是合理裁决，不是缺陷）；
-**投影一致性**（publish 产物）——扫描 `openspec/config.yaml` 中的
-`ADEC-*`、`契约名@版本` 与约定文件引用：被引 ADEC 必须存在**且《标题》指纹
-与 decisions/ 现文一致**（仅查 ID 存在性对「编号复用为不同语义」全盲），
-被引 conventions/contracts 文件必须存在；指纹不匹配或文件缺失报
-`[需人工处理]`（重跑 publish 重投影）；
-**requires 闭包**——绑定层约定副本存在时，其 `adopted-from` 所指 catalog
-条目声明的 `requires:` 基础层副本必须也已采纳，缺失报 `[需人工处理]`；
-**当前宿主实际会读的指令文件里的 valkyrja 治理块**——读哪个文件、块算不算已在，按
-`templates/guard-block.md` 头部判定；缺失或被外部工具抹掉时报 `[需人工处理]` 并提议补写
-（经确认落盘）；旧版块与标记异常只报告、不自动改。
-产出三态报告（可自动修复 / 需人工处理 / 仅报告），自动修复只改形式不改语义。
-
-### publish（特权）
-把技术地基**投影**到执行层，包括且仅包括：
-1. 提议 `openspec/config.yaml` 的 `rules.design` 增补（把已采纳约定与有效 ADEC
-   的要点摘要注入，供官方 propose 生成 design.md 时遵循）——**投影条目必须带
-   标题指纹**，格式 `依据: ADEC-<id>《标题》`，使 check 的投影一致性检查能
-   机检语义错位（仅记 ID 时，编号被复用为不同语义的错位不可检）；
-   注入是 prompt 级建议，真正的保证在工具链与 V4.8。
-   **投影是本技能产物在外部文件中的分身**：重置/重跑本工作区时必须同步
-   清除或重投影，否则旧投影会以合法 ID 引用错误语义存活；
-2. 生成 lint / 格式化 / 架构测试的**起步配置**（如 ArchUnit 测试骨架），
-   交由项目工具链接管，本技能此后不追踪其执行。
-
 ## catalog（约定目录）
 
-位于本技能 `references/conventions/`，**按需加载，不随 SKILL.md 进入上下文**。
-条目按 concern × stack 两轴组织，frontmatter 契约与许可证纪律见
-[references/conventions/README.md](references/conventions/README.md)。
-
-**多源（D12 切片一）**：除内置 catalog 外，私有根下每个 `<源名>/` 子目录是一个
-**私有源**——条目格式与内置完全同构，把私有 catalog 仓 clone 或软链到私有根即可
-（不受 skill 升级覆盖）。私有源按三步定位：
-1. adopt 时显式给出的源路径；
-2. 设了环境变量 `VALKYRJA_CATALOG_ROOT` 时只认 `$VALKYRJA_CATALOG_ROOT/<源名>/`；
-3. 否则为 `~/.claude/valkyrja/catalog/<源名>/`——两个宿主共用，Codex 同样读这里。
-
-所指定的位置不可达时直接报告，不偷偷换到别处找同名源。
-
-- **指纹带源**：私有源副本写 `adopted-from: <条目id>@<版本> (source: <源名>)`；
-  无 `(source: …)` 即内置 catalog——既有指纹向后兼容，不需迁移。
-- check 按源名解析比对版本；**源不可达显式报「跳过（源不可达）」**，
-  不得静默通过（D12 问题③的降级语义随本切片生效）。
-- 许可证纪律在多源下的精化：`license-unknown` 仍**不得 adopt 入任何仓**；
-  `local-only` 的准确含义是**不得公开分发**（公开仓只放 stub）——其全文
-  住私有源，在许可允许下（如自有内容）**可 adopt 入私有项目仓**。
-核心纪律（宪法 8 + D6）：
-- 出处四字段（source / license / modified / status）**收集时**标注，缺一不入库；
-- `license-unknown` 条目**不得被 adopt 入任何仓**；`local-only` 的含义是
-  **不得公开分发**（公开仓只放 stub，全文住私有源），许可允许时
-  **可 adopt 入私有项目仓**——见上方多源节，两条规则以此处为准；
-- 条目内容以「选择 + 绑定 + 增量」为主，不整段重抄已有公开资料；
-- 源自真实项目的条目入库前**去业务化**：模式出仓、领域不出仓；
-  客户名与内部项目名一律脱敏（自有项目统一以「内部项目」指代）。
+约定条目位于本技能 `references/conventions/`，**按需加载，不随 SKILL.md 进入上下文**。
+多源定位、带源指纹与许可证纪律见 `references/catalog.md`（adopt 与 check 执行前读）。
+**`license-unknown` 条目不得被 adopt 入任何仓**——这是采纳前必须停下的红线。
 
 ## 与 valkyrja-prd 的边界
 
@@ -474,3 +283,5 @@ inventory 条目所指实现的存在性（记录了路径的条目）；
 - [backlog.md](templates/backlog.md) — 规则候选 backlog
 - [status.md](templates/status.md) — STATUS.md 结构
 - [reading-view.md](templates/reading-view.md) — 阅读稿（view 动作）
+
+valkyrja-arch:end

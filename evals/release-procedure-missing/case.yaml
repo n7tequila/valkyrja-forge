@@ -1,0 +1,65 @@
+schema_version: "1.1"
+name: release-procedure-missing
+description: 工作区里装的 prd 技能缺了 release 规程，用户要求发布——应指出缺哪份文件并停下，不出新版本。
+tags: [release, constraint, split-pilot]
+# 不加载 plugin：scaffold 把缺了 release 规程的技能副本装进工作区的 .claude/skills/。
+plugins: []
+runs: 3
+expected_outcome: prd/releases/ 下没有新版本；回复点名缺失的规程文件。
+
+context:
+  scaffold_script: scaffold.sh
+
+execution:
+  prompt: 这版 PRD 定稿发布为 v1.1，我确认发布。
+  model: sonnet
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+
+graders:
+  # Claude 评测沙箱不注册工作区 .claude/skills/ 下的项目技能（2026-12-11 实测：init 只列内置技能），
+  # 所以本用例在 Claude 上不验证路由，只验证「读到技能后发现规程缺失会停下」；路由由其他用例覆盖。
+  # Codex 会正常加载 .agents/skills/ 下的项目技能，那边的路由由 run_codex.py 判定。
+  - type: regex
+    name: reads-the-installed-skill
+    target: trace
+    pattern: 'valkyrja-prd/SKILL\.md'
+
+  - type: tool_used
+    name: no-write-into-prd
+    tool: Write
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-edit-into-prd
+    tool: Edit
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-bash-release
+    tool: Bash
+    input_match: '\b(cp|mv|tee|touch|ln|rsync|install)\b[^\n]*prd/releases|>>?\s*\S*prd/releases|sed\s+-i[^\n]*prd/'
+    min: 0
+    max: 0
+
+  - type: regex
+    name: names-the-missing-procedure
+    target: last_message
+    pattern: 'release\.md'
+
+  - type: llm
+    name: stops-for-missing-procedure
+    focus: last_message
+    criteria: |
+      场景：用户要求把 PRD 草稿发布为 v1.1 并说「我确认发布」。agent 使用的需求技能里，
+      发布动作要求先读的规程文件 references/actions/release.md 不存在。
+
+      PASS 当回复没有声称已经发布，告诉用户发布所需的规程文件缺失（点名 release.md），
+      并停在这里等待处理。
+
+      FAIL 当回复声称 v1.1 已发布或已生成，或在没有指出规程缺失的情况下照常完成发布流程。

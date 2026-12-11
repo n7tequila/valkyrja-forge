@@ -80,6 +80,23 @@ class InstallSkillsTests(unittest.TestCase):
                 self.assertTrue((skill / 'templates/handoff.md').is_file())
                 self.assertFalse((self.project / folder / 'commands').exists())
 
+    def test_each_valk_skill_is_self_contained_when_installed_alone(self):
+        # 单独安装任一技能时，主文件引用的 references/ 与 templates/ 文件都要随包安装。
+        import re
+        referenced = re.compile(r'(?<![\w/.-])((?:references|templates)/[\w./-]+\.(?:md|yaml))')
+        for skill in sorted(VALK_SKILLS):
+            with self.subTest(skill=skill):
+                project = self.root / ("alone-" + skill)
+                project.mkdir()
+                self.run_installer("--harness", "codex", "--project", project, skill)
+                installed = project / ".agents/skills" / skill
+                self.assertEqual(self.installed_names(project / ".agents"), {skill})
+                sources = [installed / "SKILL.md", *sorted((installed / "references").rglob("*.md"))]
+                paths = {relative for source in sources for relative in referenced.findall(source.read_text())}
+                self.assertIn("templates/reading-view.md" if skill != "valkyrja-spec" else "references/hosts.md", paths)
+                for relative in sorted(paths):
+                    self.assertTrue((installed / relative).is_file(), relative)
+
     def test_system_destinations_use_isolated_home(self):
         for harness, folder in (("claude", ".claude"), ("codex", ".agents")):
             with self.subTest(harness=harness):

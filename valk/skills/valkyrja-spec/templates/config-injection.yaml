@@ -7,7 +7,7 @@
 #   写死具体 PRD 会让后建 change 的绑定覆盖先建的，造成串域：
 #   DEMO 的 change 后续 apply 时会读到 ADMIN 才是需求权威。
 #   具体绑定由每个 change 自己的 proposal.md 中的
-#   "## Requirement Authority" 块承载（见 SKILL.md 契约一）。
+#   "## Requirement Authority" 块承载（见 references/contracts.md 契约一）。
 #   因此本片段通常只需写入一次，后续 initiative 复用同一份协议。
 #
 # 效力边界 —— 必须向用户说明，不可含糊：

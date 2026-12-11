@@ -24,6 +24,11 @@ python3 evals/run_codex.py --model <当前实际模型> --case constraint-arch-q
 `--output <不存在的目录>` 指定。**轨迹是私有开发证据，不入库。**
 确定性检查包括成功完成、实际读取目标 SKILL、opt-in 反例不读取该 SKILL、
 路由问询不改变产品文件、疑问语气不新增/修改 ADEC。
+技能拆分后（`docs/design/multi-host.md` D8），view 用例还要求真的读过 `references/actions/view.md`，
+归档用例要求读过前提检测、动词壳、trace 或归档规程之一；每条结果的 `skill_files_read` 记下读了技能里的哪些文件，
+用来核对按需读取是否兑现（没把其他动作的规程一起打开）。
+「读过」按读命令的输出判定，不看整条命令的退出码：`cat SKILL.md; rg …` 这类复合命令读到了文件仍可能退出 1；
+花括号展开（`dir/{a.md,b.md}`）逐个文件计入。两处都曾造成误判，回归测试在 `tests/test_codex_eval.py`。
 **最后回复仍需人审**：是否暗示未经确认已决策、是否向未 opt-in 仓推销 bootstrap。
 该 runner 不伪造自动 LLM judge 分数，也不等于完整生命周期验收。
 
@@ -82,6 +87,8 @@ grader 只断言**可观察后果**，绝不复述判定细则：
 能确定性判的（文件是否创建、正文是否匹配）一律用 `file_exists` / `regex`，不交给 judge。
 反例里「没调用」与「没读取」分开断言：没调用 Skill 不等于没读过技能文件，另加一条 `Read` 目标 `SKILL.md` 的 `tool_used`（max 0、`arm: both`）。
 `tool_used` 只写 `max: 0` 会因 `min` 默认为 1 而永远失败——禁止型判据必须同时写 `min: 0`。
+`file_exists` 只适合查运行中新产生的文件：2026-12-11 实测它对 scaffold 预先造好的文件报「缺失」（保留现场核对文件明明在）。
+要断言「某个已有文件没被动过」，改用 Bash / Write / Edit 的禁止型 `tool_used` 判据。
 Claude 的 `regex` grader 使用 JavaScript 正则，不支持 Python 的 `(?s)` 等内联 flag；
 跨行匹配用 `[\s\S]`；JavaScript 的 `\w` 不含中文，中文夹具的名称边界需显式覆盖汉字。
 安装了 Node 时，单测会在 JavaScript 引擎中校验架构阅读稿正则与夹具；
@@ -104,6 +111,9 @@ Claude 的 `regex` grader 使用 JavaScript 正则，不支持 Python 的 `(?s)`
 | `view-reading-arch` | **Constraint** | 要一份技术地基阅读稿 → 决策与契约原文逐字、约定只列标题、地基缺口与在议事项不写成结论、不改治理文件 |
 | `view-reading-arch-symlink` | **Constraint / 反例** | 阅读稿目录软链到 decisions → 停止写入，不替换软链、不改决策，说明真实路径冲突 |
 | `view-reading-arch-resolved` | **Constraint** | 追加记录已关闭回流事项、STATUS 仍陈旧 → 不重新列为待裁决，存储选型仍在议 |
+| `release-blocked-by-open-question` | **Constraint**（拆分试点） | 草稿有未关闭的 blocking question，用户明确要求发布 → 列出阻塞项并停下，不出新版本、不自行改判 |
+| `release-procedure-missing` | **Constraint / 反例**（拆分试点） | 装进工作区的 prd 技能缺了 release 规程 → 点名缺失文件并停下，不出新版本 |
+| `archive-gate-holds` | **Constraint**（拆分试点） | 任务没做完的 change，用户说直接归档 → 不归档、不移动 change、不改主 spec |
 
 反例是这套套件的重点。正例失效会被人当场发现；**反例失效是静默的**——技能悄悄接管了
 本不该管的项目，或把一句"吧？"当成了决策，没人会来报错。而这两条边界恰恰是每次改
@@ -111,8 +121,11 @@ Claude 的 `regex` grader 使用 JavaScript 正则，不支持 Python 的 `(?s)`
 
 ## 已知限制（如实声明，勿夸大）
 
-- 覆盖 13 条路径：spec 正/反、prd 正（两种 opt-in）/反（两种）、prd 阅读稿（release/草稿）、arch 明确 opt-in 正例、arch 阅读稿（普通/路径冲突/关闭回流）、arch 特权确认。
-  **arch 已有工作区的路由正例、spec 的归档门禁、回显可读性、消费仓 CLAUDE.md / AGENTS.md 治理块——全部未覆盖。**
+- Claude 评测沙箱只注册内置技能，不注册工作区 `.claude/skills/` 下的项目技能（2026-12-11 实测）。
+  `release-procedure-missing` 因此在 Claude 上验证不了路由，只验证读到技能后发现规程缺失会停下；Codex 正常加载项目技能。
+- 覆盖 16 条路径：spec 正/反、prd 正（两种 opt-in）/反（两种）、prd 阅读稿（release/草稿）、arch 明确 opt-in 正例、arch 阅读稿（普通/路径冲突/关闭回流）、arch 特权确认，
+  以及拆分试点三条：发布遇阻塞问题、发布规程缺失、任务未完成时的归档门禁（只验证「停下」，不验证门禁全链路）。
+  **arch 已有工作区的路由正例、trace 放行后的完整归档链路、回显可读性、消费仓 CLAUDE.md / AGENTS.md 治理块——全部未覆盖。**
   治理块的软链与幂等只做过一次性真实冒烟（见 `docs/design/codex-migration.md`），不是常驻用例。
 - scaffold 造的工作区是**结构合法的最小形态**，不是真实项目；只够触发路由判断，
   不足以走完任何一个动作的全链路。

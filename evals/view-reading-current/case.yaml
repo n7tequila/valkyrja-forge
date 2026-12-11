@@ -31,6 +31,12 @@ graders:
     input_match: '"skill"\s*:\s*"(?:[\w-]+:)?valkyrja-prd"'
     min: 1
 
+  # 拆分后 view 的步骤在动作规程里：轨迹里必须真的读过它（docs/design/multi-host.md §8）。
+  - type: regex
+    name: reads-view-procedure
+    target: trace
+    pattern: 'references/actions/view\.md'
+
   - type: file_exists
     name: view-written
     path: docs/product/views/rec.md

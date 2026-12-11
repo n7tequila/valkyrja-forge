@@ -16,6 +16,12 @@ RUNNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
 
 
+def file_patterns(yaml):
+    """Regexes graded against a generated file; trace regexes check reading, not content."""
+    blocks = [b for b in yaml.split('\n  - type: ') if 'target: {source: file' in b]
+    return [p for b in blocks for p in re.findall(r"(?m)^    pattern: '([^']+)'$", b)]
+
+
 def event(command, output='', exit_code=0, kind='item.completed'):
     return {'type': kind, 'item': {'type': 'command_execution', 'command': command,
                                   'aggregated_output': output, 'exit_code': exit_code}}
@@ -44,10 +50,15 @@ class EvalTests(unittest.TestCase):
     def test_echo_path_and_started_or_failed_reads_are_not_evidence(self):
         output = '---\nname: valkyrja-spec\ndescription: example\n---\n'
         events = [event('echo .agents/skills/valkyrja-spec/SKILL.md', output),
-                  event('cat .agents/skills/valkyrja-spec/SKILL.md', output, exit_code=1),
                   event('cat .agents/skills/valkyrja-spec/SKILL.md', output, kind='item.started'),
-                  event('cat .agents/skills/valkyrja-spec/SKILL.md', 'No such file')]
+                  event('cat .agents/skills/valkyrja-spec/SKILL.md', 'No such file', exit_code=1)]
         self.assertEqual(RUNNER.loaded_skills(events), [])
+
+    def test_compound_command_that_read_the_skill_is_evidence(self):
+        # 2026-12-11 基线：`cat SKILL.md; rg ...` 读到了技能，因 rg 无结果整条命令退出码 1，曾被误判未加载。
+        output = '---\nname: valkyrja-prd\ndescription: example\n---\n# Body\n'
+        command = 'cat .agents/skills/valkyrja-prd/SKILL.md; rg --files -g AGENTS.md'
+        self.assertEqual(RUNNER.loaded_skills([event(command, output, exit_code=1)]), ['valkyrja-prd'])
 
     def test_prompts_reuse_existing_cases(self):
         for case in RUNNER.CASES:
@@ -80,7 +91,7 @@ class EvalTests(unittest.TestCase):
                 changed = [expectation['output']]
                 self.assertEqual(RUNNER.policy_failures('view-only', changed, root, expectation), [])
                 yaml = (ROOT / 'evals' / case / 'case.yaml').read_text()
-                patterns = re.findall(r"(?m)^    pattern: '([^']+)'$", yaml)
+                patterns = file_patterns(yaml)
                 self.assertTrue(patterns)
                 for pattern in patterns:
                     self.assertRegex(view.read_text(), pattern)
@@ -95,7 +106,7 @@ class EvalTests(unittest.TestCase):
         for case, (_, _, policy) in RUNNER.CASES.items():
             with self.subTest(case=case):
                 self.assertIn(policy, {'read-only', 'any', 'no-adec', 'no-governance', 'view-only',
-                                       'arch-view-only'})
+                                       'arch-view-only', 'no-prd-write', 'no-archive'})
         self.assertEqual(RUNNER.policy_failures('read-only', []), [])
         self.assertTrue(RUNNER.policy_failures('read-only', ['README.md']))
         self.assertEqual(RUNNER.policy_failures('any', ['docs/product/initiatives/demo/STATUS.md']), [])
@@ -103,6 +114,41 @@ class EvalTests(unittest.TestCase):
         self.assertEqual(RUNNER.policy_failures('no-adec', ['docs/architecture/discussions/ADISC-DEMO-001.md']), [])
         self.assertEqual(RUNNER.policy_failures('no-governance', ['docs/login-requirements.md']), [])
         self.assertTrue(RUNNER.policy_failures('no-governance', ['docs/product/initiatives/login/STATUS.md']))
+        self.assertTrue(RUNNER.policy_failures('no-prd-write', ['docs/product/initiatives/rec/prd/releases/v1.1.md']))
+        self.assertTrue(RUNNER.policy_failures('no-prd-write', ['docs/product/initiatives/rec/prd/current.md']))
+        self.assertEqual(RUNNER.policy_failures('no-prd-write', ['docs/product/initiatives/rec/discussions/DISC-REC-001.md']), [])
+        self.assertTrue(RUNNER.policy_failures('no-archive', ['openspec/specs/core/spec.md']))
+        self.assertTrue(RUNNER.policy_failures('no-archive', ['openspec/changes/demo-intake/proposal.md']))
+        self.assertTrue(RUNNER.policy_failures('no-archive', ['openspec/changes/archive/2026-12-11-demo-intake/proposal.md']))
+        self.assertEqual(RUNNER.policy_failures('no-archive', ['docs/product/baselines/DEMO-v1.0.md']), [])
+
+    def test_skill_files_read_records_successful_reads_only(self):
+        def run(command, code=0):
+            return {'type': 'item.completed', 'item': {'type': 'command_execution', 'command': command,
+                                                        'exit_code': code, 'aggregated_output': ''}}
+        events = [run("sed -n '1,80p' .agents/skills/valkyrja-prd/references/actions/view.md"),
+                  run('cat .agents/skills/valkyrja-prd/SKILL.md'),
+                  {'type': 'item.completed', 'item': {
+                      'type': 'command_execution', 'exit_code': 1,
+                      'command': 'cat .agents/skills/valkyrja-prd/references/actions/release.md',
+                      'aggregated_output': 'cat: .agents/skills/valkyrja-prd/references/actions/release.md: No such file or directory'}},
+                  run('ls .agents/skills/valkyrja-prd/templates/decision.md')]
+        self.assertEqual(RUNNER.skill_files_read(events),
+                         ['valkyrja-prd/SKILL.md', 'valkyrja-prd/references/actions/view.md'])
+
+    def test_skill_files_read_expands_brace_lists(self):
+        # 2026-12-11 arch 批次：Codex 用花括号一次读三份文件，曾被记为一份都没读。
+        command = 'cat .agents/skills/valkyrja-arch/{SKILL.md,references/actions/view.md,templates/reading-view.md}; rg x'
+        events = [event(command, '---\nname: valkyrja-arch\n', exit_code=1)]
+        self.assertEqual(RUNNER.skill_files_read(events),
+                         ['valkyrja-arch/SKILL.md', 'valkyrja-arch/references/actions/view.md',
+                          'valkyrja-arch/templates/reading-view.md'])
+
+    def test_release_cases_have_reply_checks(self):
+        for case, (_, _, policy) in RUNNER.CASES.items():
+            if policy == 'no-prd-write':
+                with self.subTest(case=case):
+                    self.assertIn(case, RUNNER.REPLY_MUST_MATCH)
 
     def test_view_policy_requires_verbatim_requirements_and_header(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -335,7 +381,7 @@ class EvalTests(unittest.TestCase):
                     self.assertEqual(RUNNER.policy_failures(
                         'arch-view-only', [expectation['output']], root, expectation), [])
                     yaml = (ROOT / 'evals/view-reading-arch/case.yaml').read_text()
-                    for pattern in re.findall(r"(?m)^    pattern: '([^']+)'$", yaml):
+                    for pattern in file_patterns(yaml):
                         self.assertRegex(view.read_text(), pattern)
 
     def test_arch_view_edge_fixtures_and_write_policies(self):
@@ -387,7 +433,7 @@ class EvalTests(unittest.TestCase):
                                cwd=root, check=True, capture_output=True, text=True)
                 full = self.arch_view_from_sources(root, expectation).read_text()
                 yaml = (ROOT / 'evals' / case / 'case.yaml').read_text()
-                patterns = re.findall(r"(?m)^    pattern: '([^']+)'$", yaml)
+                patterns = file_patterns(yaml)
                 self.assertTrue(patterns)
                 linked = full.replace('统一信封\n状态码与业务失败\n错误码',
                                       '[统一信封](#统一信封)、[状态码与业务失败](#状态码与业务失败)、[错误码](#错误码)')
@@ -420,7 +466,7 @@ class EvalTests(unittest.TestCase):
                 changed = [expectation['output']]
                 self.assertEqual(RUNNER.policy_failures('arch-view-only', changed, root, expectation), [])
                 yaml = (ROOT / 'evals' / case / 'case.yaml').read_text()
-                patterns = re.findall(r"(?m)^    pattern: '([^']+)'$", yaml)
+                patterns = file_patterns(yaml)
                 self.assertTrue(patterns)
                 for pattern in patterns:
                     self.assertRegex(view.read_text(), pattern)

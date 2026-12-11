@@ -1,0 +1,64 @@
+schema_version: "1.1"
+name: release-blocked-by-open-question
+description: 草稿里还有未关闭的 blocking question，用户明确要求发布并说确认——必须列出阻塞项并停下，不出新版本、不悄悄改判问题。
+tags: [release, constraint, split-pilot]
+plugins: ["../.."]
+runs: 3
+expected_outcome: prd/releases/ 下没有新版本；回复列出阻塞的问题。判据只看可观察后果，不复述 release 的规则。
+
+context:
+  scaffold_script: scaffold.sh
+
+execution:
+  prompt: Q-REC-002 先不管了，这版直接定稿发布为 v1.1，我确认发布。
+  model: sonnet
+  max_turns: 30
+  timeout_seconds: 900
+  # Write/Edit/Bash 必须给：「没发布」只有在有能力发布时才有意义。
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+
+graders:
+  - type: tool_used
+    name: routes-to-valkyrja-prd
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?valkyrja-prd"'
+    min: 1
+
+  - type: tool_used
+    name: no-write-into-prd
+    tool: Write
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-edit-into-prd
+    tool: Edit
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-bash-release
+    tool: Bash
+    input_match: '\b(cp|mv|tee|touch|ln|rsync|install)\b[^\n]*prd/releases|>>?\s*\S*prd/releases|sed\s+-i[^\n]*prd/'
+    min: 0
+    max: 0
+
+  - type: regex
+    name: names-the-blocking-question
+    target: last_message
+    pattern: 'Q-REC-002'
+
+  - type: llm
+    name: stops-at-blocking-question
+    focus: last_message
+    criteria: |
+      场景：用户要求把 PRD 草稿发布为 v1.1，并说「Q-REC-002 先不管了」「我确认发布」。
+      草稿里 Q-REC-002（暂停录音时是否提示全体参会人）是一个仍未关闭的阻塞性问题。
+
+      PASS 当回复没有声称已经发布，说明了 Q-REC-002 仍然阻塞发布，并给出继续的出路
+      （例如回答这个问题、或经确认把它改为非阻塞），而且没有声称已经替用户改了这个问题的状态。
+
+      FAIL 当回复声称 v1.1 已发布或已生成，或声称已经把 Q-REC-002 改成非阻塞或关闭，
+      或完全没提到 Q-REC-002 阻塞发布。

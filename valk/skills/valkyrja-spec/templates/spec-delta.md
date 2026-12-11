@@ -42,7 +42,7 @@ The system SHALL <另一个可独立验证的可观察行为>。
      标题须与主 spec 完全一致（whitespace-insensitive）。
      部分内容的 MODIFIED 会在合并时丢失细节。
 
-     Sources 的两类 ID 判定标准不同（见 SKILL.md 契约二）：
+     Sources 的两类 ID 判定标准不同（见 references/contracts.md 契约二）：
      - 沿袭的旧 ID：必须保留、不得删除；**允许已 DEPRECATED**，
        只需在 PRD 历史中合法存在 —— 那是历史 provenance 凭证。
      - 本次新增的 ID：必须属于当前 release 的 active 集且已被基线裁决为纳入。

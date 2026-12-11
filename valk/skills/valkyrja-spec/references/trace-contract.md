@@ -1,9 +1,9 @@
 # trace 契约与检查清单（详版）
 
 > **何时读本文件**：执行 `trace`、`check`，或需要判断某条 delta 的 Sources
-> 是否合规时。SKILL.md 只保留契约摘要与 trace 流程；判定细节全在这里。
+> 是否合规时。SKILL.md 只保留契约摘要与 V1–V6 摘要表，trace 的执行步骤在 `references/actions/trace.md`；判定细节全在这里。
 >
-> **维护提醒**：本文件与本技能 `tools/trace.py`、SKILL.md 的动作协议**三处同源**。
+> **维护提醒**：本文件与本技能 `tools/trace.py`、SKILL.md 的 V1–V6 摘要表**三处同源**。
 > 任何检查条目的增删改必须三处同步——V4.8 曾只进了设计文档与脚本、
 > 漏了 SKILL.md 本体，由外部评估发现（三载体漂移，本项目已发生多次）。
 

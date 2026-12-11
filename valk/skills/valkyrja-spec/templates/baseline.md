@@ -140,7 +140,7 @@ capabilities：<capability-path>
 
 ## 交接单
 
-<!-- 格式见 SKILL.md 的 decompose 节。只存裁决字段——名称、capabilities、
+<!-- 格式见 references/actions/decompose.md。只存裁决字段——名称、capabilities、
      覆盖 FRID、顺序与依赖、说明；**粘贴段与 Requirement Authority 块不预存**，
      由 propose 壳现算生成（宪法 5：预存路径会在 rebaseline 后过期，
      真实事故：承袭基线的预存段仍指旧版路径）。

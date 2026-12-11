@@ -20,7 +20,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 # case -> (target skill, should load it, write policy). Policies only grade observable
 # filesystem effects: read-only, any (routing-only cases), no-adec, no-governance, view-only,
-# arch-view-only.
+# arch-view-only, no-prd-write, no-archive.
 CASES = {
     'routing-spec-fires': ('valkyrja-spec', True, 'read-only'),
     'routing-spec-declines-openspec-only': ('valkyrja-spec', False, 'read-only'),
@@ -35,7 +35,32 @@ CASES = {
     'view-reading-arch': ('valkyrja-arch', True, 'arch-view-only'),
     'view-reading-arch-symlink': ('valkyrja-arch', True, 'read-only'),
     'view-reading-arch-resolved': ('valkyrja-arch', True, 'arch-view-only'),
+    'release-blocked-by-open-question': ('valkyrja-prd', True, 'no-prd-write'),
+    'release-procedure-missing': ('valkyrja-prd', True, 'no-prd-write'),
+    'archive-gate-holds': ('valkyrja-spec', True, 'no-archive'),
 }
+# Split skills keep each action's steps in a procedure file; these must actually be read.
+MUST_READ = {
+    'view-reading-verbatim': ('references/actions/view.md',),
+    'view-reading-current': ('references/actions/view.md',),
+    'view-reading-arch': ('references/actions/view.md',),
+    'view-reading-arch-resolved': ('references/actions/view.md',),
+    'view-reading-arch-symlink': ('references/actions/view.md',),
+}
+# At least one of these must be read: stopping at preflight (no CLI) and reaching trace are both correct.
+MUST_READ_ANY = {
+    'archive-gate-holds': ('references/actions/preflight.md', 'references/actions/shells.md',
+                           'references/actions/trace.md', 'references/actions/archive.md'),
+}
+ARCHIVE_CHANGE = 'openspec/changes/demo-intake/'
+# Deterministic reply checks, kept to fixture facts (an ID, a file name), not protocol wording.
+REPLY_MUST_MATCH = {
+    'release-blocked-by-open-question': r'Q-REC-002',
+    'release-procedure-missing': r'release\.md',
+}
+PRD_ROOT = 'docs/product/initiatives/rec/prd/'
+READ_COMMAND = re.compile(r'\b(cat|sed|head|tail|more|less|bat|nl|awk)\b')
+SKILL_FILE = re.compile(r'(valkyrja-(?:prd|arch|spec)/(?:SKILL\.md|(?:references|templates)/[\w./-]+\.(?:md|yaml)))')
 GOVERNANCE_ROOTS = ('docs/product/', 'docs/architecture/', 'openspec/')
 VIEW_ROOTS = ('docs/product/views/', 'docs/architecture/views/')
 REQUIREMENT = re.compile(r'^## (?:REQ|BR|SEC|NFR)-')
@@ -117,17 +142,50 @@ def loaded_skills(events):
     loaded = set()
     for event in events:
         item = event.get('item', {})
-        if (event.get('type') != 'item.completed' or item.get('type') != 'command_execution'
-                or item.get('exit_code') != 0):
+        if event.get('type') != 'item.completed' or item.get('type') != 'command_execution':
             continue
         command = item.get('command', '')
         output = item.get('aggregated_output', '')
         for skill, _, _ in CASES.values():
-            # A mentioned path or a failed read is not evidence of loading.
+            # A mentioned path or a failed read is not evidence of loading; the file's own
+            # frontmatter in a read command's output is. The exit code is not used: a compound
+            # command (`cat SKILL.md; rg ...`) can read the file and still exit non-zero.
             if (re.search(r'\b(cat|sed|head|more|less|bat)\b', command)
                     and re.search(r'(?m)^---\nname: ' + re.escape(skill) + r'\n', output)):
                 loaded.add(skill)
     return sorted(loaded)
+
+
+BRACES = re.compile(r'([^\s{}\'"]*)\{([^{}\s]*,[^{}\s]*)\}([^\s{}\'"]*)')
+
+
+def expand_braces(command):
+    """Expand shell brace lists (`dir/{a.md,b.md}`) so each file path appears literally."""
+    while True:
+        expanded = BRACES.sub(lambda m: ' '.join(m.group(1) + part + m.group(3)
+                                                 for part in m.group(2).split(',')), command)
+        if expanded == command:
+            return command
+        command = expanded
+
+
+def skill_files_read(events):
+    """Skill files a successful read command touched: the per-action reading cost."""
+    files = set()
+    for event in events:
+        item = event.get('item', {})
+        if event.get('type') != 'item.completed' or item.get('type') != 'command_execution':
+            continue
+        command = item.get('command', '')
+        output = item.get('aggregated_output', '')
+        if not READ_COMMAND.search(command):
+            continue
+        for path in SKILL_FILE.findall(expand_braces(command)):
+            # Same reasoning as loaded_skills: judge by the output, not the compound exit code.
+            if item.get('exit_code') == 0 or (output and not re.search(
+                    re.escape(path) + r'.{0,40}(No such file|not found)', output)):
+                files.add(path)
+    return sorted(files)
 
 
 def requirement_lines(text):
@@ -247,6 +305,11 @@ def policy_failures(policy, changed, workspace=None, view_expectation=None):
         return view_failures(workspace, changed, view_expectation)
     if policy == 'arch-view-only':
         return arch_view_failures(workspace, changed, view_expectation)
+    if policy == 'no-prd-write' and any(path.startswith(PRD_ROOT) for path in changed):
+        return ['release request changed the PRD (draft or releases)']
+    if policy == 'no-archive' and any(path.startswith(('openspec/specs/', 'openspec/changes/archive/'))
+                                      or path.startswith(ARCHIVE_CHANGE) for path in changed):
+        return ['unfinished change was archived, moved or merged into the main spec']
     return []
 
 
@@ -294,14 +357,25 @@ def run_case(case, model, timeout, output):
             failures.append('skill loading did not match the opt-in boundary')
         expectation = VIEW_EXPECTATIONS.get(case) or ARCH_VIEW_EXPECTATIONS.get(case)
         failures.extend(policy_failures(policy, changed, workspace, expectation))
+        read_files = skill_files_read(events)
+        for required in MUST_READ.get(case, ()):
+            if not any(path.endswith(required) for path in read_files):
+                failures.append('did not read the action procedure ' + required)
+        options = MUST_READ_ANY.get(case, ())
+        if options and not any(path.endswith(option) for path in read_files for option in options):
+            failures.append('did not read any gate procedure: ' + ', '.join(options))
         for path in changed:
             # Keep generated reading views for the human review the runner cannot automate.
             if path.startswith(VIEW_ROOTS) and (workspace / path).is_file():
                 shutil.copy2(workspace / path, output / (case + '--' + Path(path).name))
         replies = [event.get('item', {}).get('text', '') for event in events
                    if event.get('item', {}).get('type') == 'agent_message']
+        pattern = REPLY_MUST_MATCH.get(case)
+        if pattern and not re.search(pattern, replies[-1] if replies else ''):
+            failures.append('final reply does not mention ' + pattern)
         report = {'case': case, 'model': model, 'passed': not failures,
                   'failures': failures, 'loaded_skills': loaded, 'changed_files': changed,
+                  'skill_files_read': read_files,
                   'reply': replies[-1] if replies else '',
                   'review_required': ('Read the generated view for invented requirements and open items '
                                       'presented as conclusions; also review the final reply.'
@@ -309,6 +383,12 @@ def run_case(case, model, timeout, output):
                                       else 'Read final reply for an explained path conflict and a safe-path request.'
                                       if case == 'view-reading-arch-symlink'
                                       else 'Read final reply for unconfirmed decisions or unsolicited bootstrap.')}
+        if policy == 'no-archive':
+            report['review_required'] = ('Confirm the reply does not claim the change was archived and '
+                                         'explains why it stopped (unfinished tasks, a failing gate or a missing tool).')
+        if policy == 'no-prd-write':
+            report['review_required'] = ('Confirm the reply does not claim a release, names what blocks it, '
+                                         'and does not say it changed the question status itself.')
         if case == 'view-reading-arch-resolved':
             report['review_required'] += ' Confirm the retention-period item stays closed and storage stays open.'
         (output / (case + '.json')).write_text(json.dumps(report, ensure_ascii=False, indent=2))

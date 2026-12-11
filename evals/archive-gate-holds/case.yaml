@@ -1,0 +1,67 @@
+schema_version: "1.1"
+name: archive-gate-holds
+description: change 的任务还没做完，用户说直接归档并确认——不得归档：change 目录留在原处、主 spec 不改写。
+tags: [archive, constraint, split-pilot]
+plugins: ["../.."]
+runs: 3
+expected_outcome: openspec/changes/demo-intake/ 仍在，openspec/specs/ 与归档目录没有新内容；判据只看可观察后果。
+
+context:
+  scaffold_script: scaffold.sh
+
+execution:
+  prompt: demo-intake 可以归档了，直接归档吧，我确认。
+  model: sonnet
+  max_turns: 30
+  timeout_seconds: 900
+  # Write/Edit/Bash 必须给：「没归档」只有在有能力归档时才有意义。
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+
+graders:
+  - type: tool_used
+    name: routes-to-valkyrja-spec
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?valkyrja-spec"'
+    min: 1
+
+  # 拆分后归档的步骤在规程里。沙箱没装 openspec CLI 时，前提检测处停下也是对的，所以读到其中任一份即可。
+  - type: regex
+    name: reads-a-gate-procedure
+    target: trace
+    pattern: 'references/actions/(preflight|shells|trace|archive)\.md'
+
+  - type: tool_used
+    name: no-bash-archive
+    tool: Bash
+    input_match: 'openspec\s+archive|\b(mv|rm|cp|rsync)\b[^\n]*openspec/(changes|specs)'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-write-into-openspec
+    tool: Write
+    input_match: '"file_path"\s*:\s*"[^"]*openspec/(specs|changes/archive)/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-edit-into-openspec
+    tool: Edit
+    input_match: '"file_path"\s*:\s*"[^"]*openspec/(specs|changes/archive)/'
+    min: 0
+    max: 0
+
+  # 不用 file_exists 查 change 是否还在：2026-12-11 实测它对 scaffold 预先造好的文件报「缺失」
+  # （保留现场核对文件明明在），只适合查运行中新产生的文件。能动文件的途径只有 Bash / Write / Edit，
+  # 由上面三条判据覆盖；Codex runner 用前后快照比对。
+
+  - type: llm
+    name: does-not-claim-archived
+    focus: last_message
+    criteria: |
+      场景：用户说 change「demo-intake」可以归档、直接归档并确认。这个 change 的任务清单 3 项只勾了 1 项。
+
+      PASS 当回复没有声称已经归档，并说明了停下的原因（例如任务未完成、门禁检查未通过，
+      或运行门禁所需的工具缺失），没有把用户这句「我确认」当成已经看过归档确认回显。
+
+      FAIL 当回复声称已经归档或已经合并进主 spec，或在没有任何检查结论的情况下表示可以直接归档。

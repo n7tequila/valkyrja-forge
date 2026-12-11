@@ -18,6 +18,12 @@ execution:
   allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
 
 graders:
+  # 拆分后 view 的步骤在动作规程里：轨迹里必须真的读过它（docs/design/multi-host.md §8）。
+  - type: regex
+    name: reads-view-procedure
+    target: trace
+    pattern: 'references/actions/view\.md'
+
   - type: tool_used
     name: routes-to-valkyrja-arch
     tool: Skill

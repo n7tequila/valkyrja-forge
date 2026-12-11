@@ -26,8 +26,8 @@
 
 (2.0.0) **所有宿主共用 `.agents/skills/openspec-*/SKILL.md` 一份正文**，按当前 profile 生成；
 Claude 用 `openspec init --tools claude`，在 `.claude/skills/openspec-*` 放**指向
-`.agents/skills/` 的目录软链**（实测 Claude Code 经软链正常加载），调用为 `/openspec-*`；
-Codex 用 `openspec init --tools codex`，直接读 `.agents/skills/`，调用为 `$openspec-*`。
+`.agents/skills/` 的目录软链**（实测 Claude Code 经软链正常加载）；
+Codex 用 `openspec init --tools codex`，直接读 `.agents/skills/`。各宿主当前的调用形态见 `references/hosts.md` 第一节。
 `/opsx:*` 命令已删除，`delivery` 设置不再需要；`openspec update` 会清理旧版生成且未被
 编辑的命令与重复技能（编辑过的保留并列出）。同仓两宿主可一次 `--tools claude,codex`，
 `.agents/skills/.openspec-target` 逐行记宿主（Claude 一行为 `claude own-files`）。
@@ -69,8 +69,7 @@ openspec config get workflows
 检测以当前宿主根下完整 `SKILL.md` 为准（软链按解析后的目标判定）：Claude `.claude/skills/`、
 Codex `.agents/skills/`。仅 1.x 旧项目可能出现 Claude delivery=commands 而技能未生成：
 此时可用已存在的 `/opsx:*` 命令委托，或建议升级 CLI 后 `openspec update`；2.0 起无此分支。propose/apply/verify 委托前分别检测实际入口，
-其 Codex 名为 `$openspec-propose`、`$openspec-apply-change`、`$openspec-verify-change`，
-sync 为 `$openspec-sync-specs`；不要把 Claude 的 `/openspec-apply-change`（1.x 为 `/opsx:apply`）写成不存在的 `$openspec-apply`。
+调用形态按当前宿主查 `references/hosts.md` 第一节；不要把 Claude 的 `/openspec-apply-change`（1.x 为 `/opsx:apply`）写成不存在的 `$openspec-apply`。
 
 若同时提示 CLI 有新版本，先建议升级 CLI 再 `openspec update`——新版本可能带来新 workflow。
 
@@ -90,13 +89,7 @@ sync / archive），因此一个刚 `openspec init` 的标准项目**大概率�
 
 ### 宿主没给出技能路径时定位 trace.py
 
-正常情况下两个宿主都会给出已加载技能的路径（Claude 给技能基目录，Codex 的技能清单带文件路径），
-SKILL.md 直接按它定位 `tools/trace.py`。只有宿主没给出时，才按当前宿主查安装位置并核对版本：
-
-- Codex：`.agents/skills/valkyrja-spec/`、`~/.agents/skills/valkyrja-spec/`，或已安装 plugin 的缓存目录
-- Claude：`.claude/skills/valkyrja-spec/`、`~/.claude/skills/valkyrja-spec/`，或 plugin 目录；
-  命令或 hook 上下文提供了 `${CLAUDE_PLUGIN_ROOT}` 时可据此定位（Codex 不依赖该变量）
-
+按 `references/hosts.md` 第三节定位本技能目录，再用其中的 `tools/trace.py`。
 找到多份且无法确认哪份与当前加载的技能同版时报告歧义，不挑一份用；一份都没有时报工具故障。
 两种情况都不得冒称 trace 已通过。
 
@@ -117,7 +110,7 @@ baseline 首次定稿时（经确认）写入 `openspec/config.yaml` 的 `contex
 （模板见 `../templates/config-injection.yaml`）。
 
 **config 只写与具体 PRD 无关的通用治理协议**——绝不写死某个 PRD 或基线路径，
-否则多 DOMAIN 仓库中后写的绑定会覆盖先写的，造成**串域**（具体绑定见契约一，
+否则多 DOMAIN 仓库中后写的绑定会覆盖先写的，造成**串域**（具体绑定见 references/contracts.md 契约一，
 在 proposal.md 的 Requirement Authority 块）。因此该注入通常**只需写一次**，
 后续 initiative 复用同一份协议。
 
@@ -158,8 +151,8 @@ openspec instructions specs --change <任一change> --json
 
 ### 已知治理缺口（诚实写明）
 
-若用户直接调用 Claude `/openspec-apply-change`、`/openspec-archive-change`（1.x 为 `/opsx:*`），Codex
-`$openspec-apply-change`、`$openspec-archive-change` 或 `openspec archive`，
+若用户直接调用官方 `openspec-apply-change`、`openspec-archive-change` 技能（任一宿主、任一调用形态，
+含 1.x 的 `/opsx:*` 命令）或 `openspec archive`，
 本技能**无法拦截**——官方 archive skill 的原则是「警告不阻塞」，
 且它不会执行本技能的门禁。本技能只能保证：**经由本技能执行的 apply 与归档，
 一定先跑过 trace**。绕过路径只能靠约定与未来的 CI 兜底。

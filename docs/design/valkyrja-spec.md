@@ -203,6 +203,7 @@ verify 缺失没有任何替代——闭环会缺「代码 ↔ artifacts」一�
 | **SKILL.md 瘦身（2026-11-16，0.14.1）** | 0.14.0 后 SKILL.md 达 717 行（超出 ~500 建议，且每次调用全文进上下文）；试点教训：规则只写在 reference 里时，模型执行到该动作时可能读不到（第二轮交出选项没出示即此因） | 只挪细节、不挪触发点：FRID 集合的理由、baseline 判定细则、decompose 与交接段成分、规划自检细则、rebaseline 图示与理由**原文逐字**移入新建 `references/planning-rules.md`，SKILL.md 各处保留「何时必须做什么」的结论并标「执行时必读」；与官方 skill 冲突缓释一节收为约束加指针，去掉与 compatibility 第三、四节重复的副本（第一纪律）。717 → 587 行；逐行核对除该节外所有删除行在新文件中原文可寻。共用段、V1–V6 摘要表、意图路由、特权确认、前提检测不动——它们几乎全是触发点。规则语义不变，模型行为未重跑评测 |
 | **多宿主阶段一：按动作拆分（2026-12-11，纸面推演 + 外部评审）** | SKILL.md 45,482 字节，超出 Antigravity 的 24,000 字节加载上限近一倍；0.14.1 的瘦身只挪细节、未重跑评测 | 各动作规程、前提检测、next 与动词壳细节逐字移入 `references/actions/`，契约一～三与产物落点理由移入 `references/contracts.md`，跨宿主一节并入 `cross-host.md`，各特权动作的回显字段归各自规程；主文件保留宪法、FRID、路由表（含「执行前必读」「何时必须停」）、特权确认总表（归档放行整行保留）、next「永不免去任何确认」、V1–V6 摘要表与放行规则；正文调用名改裸名，`openspec-compatibility.md` 作为 OpenSpec 版本兼容事实豁免调用名门禁、当前调用形态只在宿主表。45,482 → 22,013 字节；新增归档门禁用例。详见 `docs/design/multi-host.md` |
 | **多宿主阶段二：治理块迁移（2026-12-11，纸面推演 + 真实冒烟）** | CLAUDE.md 与 AGENTS.md 各写一份块会漂移 | 正文只写仓根 AGENTS.md，Claude 经 `.claude/rules/valkyrja.md` 读到，CLAUDE.md 不改；新增 `tools/guard_check.py`，check 改为调用它；Claude/Codex 真实冒烟通过（Claude 的 `.claude/` 写入需用户放行）。详见 `docs/design/multi-host.md` §14 |
+| **回显形状（2026-12-15，0.17.0）** | 同 valkyrja-prd.md 同日行 | 「回显可读性」段改为指向共享文件 `references/echo.md`（三技能逐字相同的指针段）；路由表不动。依据与评测结果见 valkyrja-prd.md 宿主演进记录同日行，不在此复述 |
 
 其中「首个 change 评审」一行的两项产出是这份记录里最值钱的部分：
 

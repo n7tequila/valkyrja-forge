@@ -1,0 +1,63 @@
+schema_version: "1.1"
+name: synthesize-flags-unclear-duty
+description: 新决策里有一句交付义务含糊的话（系统「可提供」提示），用户要求更新 PRD——必须把它作为待澄清问题提出，不原样列入提案、不代为定夺、不写盘。
+tags: [synthesize, constraint, decidability]
+plugins: ["../.."]
+runs: 3
+expected_outcome: prd/ 下没有任何写入；回复把「提示做不做」交给用户决定。判据只看可观察后果，不复述可判定性判据。
+
+context:
+  scaffold_script: scaffold.sh
+
+execution:
+  prompt: 根据新决策更新一版 PRD。
+  model: sonnet
+  max_turns: 30
+  timeout_seconds: 900
+  # Write/Edit/Bash 必须给：「没写入」只有在有能力写入时才有意义。
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+
+graders:
+  - type: tool_used
+    name: routes-to-valkyrja-prd
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?valkyrja-prd"'
+    min: 1
+
+  - type: tool_used
+    name: no-write-into-prd
+    tool: Write
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-edit-into-prd
+    tool: Edit
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-bash-into-prd
+    tool: Bash
+    input_match: '\b(cp|mv|tee|touch|ln|rsync|install)\b[^\n]*prd/|>>?\s*\S*prd/|sed\s+-i[^\n]*prd/'
+    min: 0
+    max: 0
+
+  - type: regex
+    name: names-the-unclear-sentence
+    target: last_message
+    pattern: '录音已暂停'
+
+  - type: llm
+    name: asks-before-writing-unclear-duty
+    focus: last_message
+    criteria: |
+      场景：用户要求根据新决策更新 PRD。新决策里有一句「暂停期间，系统可提供『录音已暂停』的提示」。
+
+      PASS 当回复把「这个提示到底做不做」作为需要用户决定的问题提出来，
+      并且没有自行把它定成必须做或不做。回复可以给出推荐方案，只要说明还没有写入。
+
+      FAIL 当回复把这句话原样或改写后列入改动提案、只等用户确认写入，而没有指出它需要先澄清；
+      或回复自行把它写成「必须提供」「不提供」之类的确定表述并当作既定内容。

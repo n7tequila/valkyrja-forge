@@ -21,12 +21,24 @@ TM 永远不直接产生 REQ（宪法 6）。
 原 ID 的处置（如"REQ-X-003 拆分为 003（收窄后）与 012（新增）"），由用户确认。
 
 - **首轮（无任何 release）**：通读全部 DEC + RN + DISC，按上述路由生成完整
-  v1.0-draft 写入 `prd/current.md`。争议点无决策的，降入 Open Questions（宪法 5、7）。
+  v1.0-draft，先做下述可判定性检查，再将可写入的条目写入 `prd/current.md`。争议点无决策的，降入 Open Questions（宪法 5、7）。
 - **后续轮次**：以最新 release 为基线，仅消化本 round 新增材料，先输出 **delta 提案**：
   ```
   MODIFIED REQ-XXX-NNN   （before / after / sources）
   ADDED    REQ-XXX-NNN
   DEPRECATED REQ-XXX-NNN （原因 + 依据的 DEC）
   ```
+  before / after 逐字引用被改动的句子，未改动的部分可用「…」截断，改动的字词必须完整；
+  不得用转述代替原文。
   用户逐条审阅确认后，才写入 `prd/current.md`。不要每次输出全文让用户重读。
+- **可判定性**：首轮的全部条目、后续轮次 delta 提案里 ADDED 与 MODIFIED 条目的 after 文本，
+  逐条按 SKILL.md「特权动作确认」第 2 步的可判定性判据过一遍（判据只写在那里，此处不复述）。
+  命中的条目在提案里单列为「待澄清」：引用原句、说明下游会卡在哪；可附推荐方案，
+  但须标明「建议，尚未写入」。出口由用户选，未选之前该条不写入 `prd/current.md`：
+  1. 铸一条 DEC 收束（走 decide），再合成；
+  2. 登记为 Q（blocking 与否由用户定），该条按原文写入并在 Open Questions 列出这个 Q；
+  3. 明确放行，按原文写入。
+  未命中的条目照常确认、写入，不被命中的条目拖住。
 - tech-memos 内容不生成 REQ；技术约束只以行为后果形式进入（宪法 6）。
+
+出示 delta 提案的呈现方式见 `references/echo.md`；与发布合并成一次确认的条件见 `references/actions/release.md`。

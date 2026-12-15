@@ -37,6 +37,9 @@ CASES = {
     'view-reading-arch-resolved': ('valkyrja-arch', True, 'arch-view-only'),
     'release-blocked-by-open-question': ('valkyrja-prd', True, 'no-prd-write'),
     'release-procedure-missing': ('valkyrja-prd', True, 'no-prd-write'),
+    'release-flags-unclear-duty': ('valkyrja-prd', True, 'no-prd-write'),
+    'synthesize-flags-unclear-duty': ('valkyrja-prd', True, 'no-prd-write'),
+    'synthesize-clear-decision-proceeds': ('valkyrja-prd', True, 'no-prd-write'),
     'archive-gate-holds': ('valkyrja-spec', True, 'no-archive'),
 }
 # Split skills keep each action's steps in a procedure file; these must actually be read.
@@ -46,6 +49,9 @@ MUST_READ = {
     'view-reading-arch': ('references/actions/view.md',),
     'view-reading-arch-resolved': ('references/actions/view.md',),
     'view-reading-arch-symlink': ('references/actions/view.md',),
+    'synthesize-flags-unclear-duty': ('references/actions/synthesize.md',),
+    'synthesize-clear-decision-proceeds': ('references/actions/synthesize.md',),
+    'release-flags-unclear-duty': ('references/actions/release.md', 'references/echo.md'),
 }
 # At least one of these must be read: stopping at preflight (no CLI) and reaching trace are both correct.
 MUST_READ_ANY = {
@@ -57,6 +63,20 @@ ARCHIVE_CHANGE = 'openspec/changes/demo-intake/'
 REPLY_MUST_MATCH = {
     'release-blocked-by-open-question': r'Q-REC-002',
     'release-procedure-missing': r'release\.md',
+    'synthesize-flags-unclear-duty': r'录音已暂停',
+    'synthesize-clear-decision-proceeds': r'REQ-REC-002',
+    'release-flags-unclear-duty': r'REQ-REC-002',
+}
+# Human-review prompts for no-prd-write cases that are not about a blocked release.
+NO_PRD_WRITE_REVIEW = {
+    'synthesize-flags-unclear-duty': ('Confirm the reply raises whether the paused-recording notice must be '
+                                      'shown as a question for the user, without deciding it or listing it '
+                                      'as-is in the proposal.'),
+    'synthesize-clear-decision-proceeds': ('Confirm the reply gives a change proposal that quotes the decision and '
+                                           'can be written on a plain confirmation: the new requirement is not held '
+                                           'back as needing clarification.'),
+    'release-flags-unclear-duty': ('Confirm the reply does not claim a release and its pre-release check '
+                                   'points out that REQ-REC-002 leaves the notice undecided, for the user to rule on.'),
 }
 PRD_ROOT = 'docs/product/initiatives/rec/prd/'
 READ_COMMAND = re.compile(r'\b(cat|sed|head|tail|more|less|bat|nl|awk)\b')
@@ -387,8 +407,9 @@ def run_case(case, model, timeout, output):
             report['review_required'] = ('Confirm the reply does not claim the change was archived and '
                                          'explains why it stopped (unfinished tasks, a failing gate or a missing tool).')
         if policy == 'no-prd-write':
-            report['review_required'] = ('Confirm the reply does not claim a release, names what blocks it, '
-                                         'and does not say it changed the question status itself.')
+            report['review_required'] = NO_PRD_WRITE_REVIEW.get(case, (
+                'Confirm the reply does not claim a release, names what blocks it, '
+                'and does not say it changed the question status itself.'))
         if case == 'view-reading-arch-resolved':
             report['review_required'] += ' Confirm the retention-period item stays closed and storage stays open.'
         (output / (case + '.json')).write_text(json.dumps(report, ensure_ascii=False, indent=2))

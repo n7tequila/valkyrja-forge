@@ -270,7 +270,7 @@ spec 的动作协议里有必须保留的 V1–V6 摘要表，加回 1,297 字�
 | 检查 | 内容 | 位置 |
 |---|---|---|
 | 调用名门禁 | `valk/skills/**` 中除宿主表外不出现 `/valk:`、`$valk:`、`$valkyrja-` 等宿主专属写法 | forge `tests/` |
-| 宿主表副本一致 | 三份副本与 `valk/shared/hosts.md` 逐字一致 | forge `tests/` |
+| 共享副本一致 | 三个技能里的副本与 `valk/shared/` 下的来源逐字一致：`hosts.md`、`guard-block.md`、`guard_check.py`、`echo.md`（0.17.0 起；清单以 `scripts/sync-shared.py` 的 `SHARED_FILES` 为准） | forge `tests/` |
 | 主文件预算 | 每个 SKILL.md 整文件 ≤ 24,000 字节 | forge `tests/` |
 | 规程可达 | 路由指向的每份规程都存在、打包后可读；`references/actions/` 里的每个文件都能从路由到达。孤儿检查只限 `references/actions/`，arch 的约定目录按目录发现，不强加逐文件链接 | forge `tests/` |
 | 治理块 | 见 D7 | 消费仓，随技能分发 |

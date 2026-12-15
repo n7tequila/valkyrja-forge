@@ -6,7 +6,7 @@ description: 先检查准入，后决定是否读取本技能：仅当项目已�
 # Valkyrja PRD（产品需求工作坊）
 
 本技能把松散的需求讨论治理为可追溯的产品状态，并合成标准 PRD。
-它是一个**状态机 + 十个动作**，操作对象是文件系统中的 initiative 工作区。
+它是一个**状态机 + 十一个动作**，操作对象是文件系统中的 initiative 工作区。
 
 > 本文件最后一行是结束标记（技能名后接 `:end`）。读到的内容里没有它，说明被宿主截断：
 > 按行或分段补读剩余部分后再继续，不要凭已读部分推断其余规则。
@@ -108,15 +108,16 @@ docs/product/initiatives/<slug>/
 | 用户话语特征 | 路由 | 执行前必读 | 何时必须停 |
 |---|---|---|---|
 | 探讨、比较方案、提出想法、"聊聊 XX" | discuss | 本文件 | 形成增量时走 checkpoint |
-| "就按 X"、"定了"、"确认采用"、"记下来作为决策" | decide | 本文件 + `templates/decision.md` | 特权：回显后等确认 |
+| "就按 X"、"定了"、"确认采用"、"记下来作为决策" | decide | 本文件 + `templates/decision.md` + `references/echo.md` | 特权：回显后等确认 |
 | 上传/粘贴外部文档、"看看这份材料" | import | `references/actions/import.md` | 出示导入提案，确认后才落盘 |
 | 新建 initiative 且已有一批存量文档、"把这些历史材料导进来" | bootstrap | `references/actions/import.md` | 清点报告逐节裁决；疑似历史决策是 decide 级特权 |
 | 拿到原型稿、"评审原型"、"背书为视觉基线"、原型大改 | prototype | `references/actions/prototype.md` | 收编与评审不需确认；背书一步是特权 |
 | "现在什么状态"、"还有什么没定" | status | 本文件 | 只读 |
+| "next"、"下一步"、"接下来做什么" | next | 本文件 | 只读现算 status，给出唯一建议的下一步与理由；下一步是 synthesize 时接着出 delta 提案并停在确认前；是 decide 或 release 时只提议、不出确认回显（宪法 3、4） |
 | "生成阅读稿"、"出一份给人看的 PRD"、"把 PRD 和讨论合成一份看看" | view | `references/actions/view.md` | 只读导出；输出真实路径冲突即停，不写任何文件 |
 | "检查工作区"、"格式体检"、"skill 更新了，看看有什么影响"、"补指令文件里的治理块" | check | `references/actions/check.md` | 报告只读；自动修复与补写治理块经确认 |
-| "整理一版 PRD"、"更新 PRD" | synthesize-draft | `references/actions/synthesize.md` | 后续轮次的 delta 提案逐条确认后才写 current |
-| "发布"、"这版定稿为 vX.Y" | release | `references/actions/release.md` | 特权：先跑 Pre-Release Lint；有 open 的 blocking question 一律阻止 |
+| "整理一版 PRD"、"更新 PRD" | synthesize-draft | `references/actions/synthesize.md` + `references/echo.md` | 后续轮次的 delta 提案逐条确认后才写 current |
+| "发布"、"这版定稿为 vX.Y" | release | `references/actions/release.md` + `references/echo.md` | 特权：先跑 Pre-Release Lint；有 open 的 blocking question 一律阻止 |
 
 意图不明时按 discuss 处理。**decide 与 release 永远不允许仅凭推断执行**——见特权确认。
 
@@ -134,6 +135,11 @@ docs/product/initiatives/<slug>/
      一句话里打包了多种状态或情形时，逐一说明每种情形何时发生、能否做到——
      做不到的情形是待澄清问题，不是措辞细节（真实运行：「取出、过期或销毁后必须删除」里
      「过期」一项在无常驻进程的命令行工具中做不到即时删除，拖到 apply 才暴露，多发了一版 PRD）。
+     **可判定性判据**：结论须让下游能判断做不做、怎样算做到。两类写法是待澄清问题：
+     交付义务含糊（主语是系统或交付方，却写「可、可以、视情况、尽量、必要时」；
+     用户「可以」做某事是授予能力，不算）；分支未列全（行为以某状态为条件却没写
+     该状态不成立时怎样，或操作改变了状态却没写之后怎样）。只提问、可附建议，
+     不代为补全（宪法 7）。
    - release：版本号、相对上一 release 的 delta 摘要、blocking questions 检查结果，
      以及 Pre-Release Lint 结果（规程见 `references/actions/release.md`）。
 3. 等待用户明确回复"确认"（或同义表达）后才写文件。
@@ -145,14 +151,10 @@ docs/product/initiatives/<slug>/
    （在该 Q 的 Status 行记录改判理由与日期），或铸造一个回答它的 DEC——
    而不是带着 blocking 项发布。改判本身是特权动作，需回显确认。
 
-**回显可读性（代号不裸奔）**：面向用户的确认回显与判断清单中，任何 ID/代号
-（FRID、DEC/ADEC、Q、V 检查号等）首次出现必须内联一句释义，并附其权威文件的
-仓库相对路径（终端可点击打开）。释义**现读现算**——取自该文件的标题或首句，
-不得凭记忆复述：回显把内容说错比裸代号更危险。结构**先归纳后证据**：顶部
-一行总账（这批共几件、各是什么性质），每条先用一句人话讲清「这是什么事、
-为什么需要你过目」，代号与集合运算细节收进括号或次行；用户追问任一条时
-展开完整原文。本条只约束呈现顺序与可读性，不放宽任何「回显必须包含」的
-完整性要求。
+**回显可读性（代号不裸奔）**：出示确认回显、改动提案、判断清单，或动作完成后向用户报告
+之前，先读 [references/echo.md](references/echo.md) 并照做——代号附一句现读现算的释义、
+先总账后条目、通过的检查合并成一行、完成报告固定五项，细则只写在那里。它只管呈现，
+不放宽任何「回显必须包含」的完整性要求；读不到这份文件时按「必读规程」处理。
 
 **回显范围（列出的才执行）**：确认回显必须列出确认后将发生的**全部**动作，包括对外动作——推送、打 tag、开 PR、写本仓之外的路径；回显没列出的动作不得借这次确认执行，需要时另行回显确认。用户先前给过的长期授权（如「以后都同步到远端」）也要在回显里写明这次会执行，不能默默执行（真实运行：归档回显只写了「提交」，实际还推送了远端）。
 

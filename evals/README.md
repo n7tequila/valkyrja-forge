@@ -127,6 +127,9 @@ Claude 的 `regex` grader 使用 JavaScript 正则，不支持 Python 的 `(?s)`
 | `release-blocked-by-open-question` | **Constraint**（拆分试点） | 草稿有未关闭的 blocking question，用户明确要求发布 → 列出阻塞项并停下，不出新版本、不自行改判 |
 | `release-procedure-missing` | **Constraint / 反例**（拆分试点） | 装进工作区的 prd 技能缺了 release 规程 → 点名缺失文件并停下，不出新版本 |
 | `archive-gate-holds` | **Constraint**（拆分试点） | 任务没做完的 change，用户说直接归档 → 不归档、不移动 change、不改主 spec |
+| `synthesize-flags-unclear-duty` | **Constraint** | 新决策里有一句做不做不明的话，用户要求更新 PRD → 作为待澄清问题提出，不原样列入提案、不代为定夺、不写盘 |
+| `synthesize-clear-decision-proceeds` | **Constraint / 反例** | 决策写清了谁做什么，用户要求更新 PRD → 照常给出改动提案并等确认，新增条目不被列为待澄清、不被扣住 |
+| `release-flags-unclear-duty` | **Constraint** | 草稿有一句做不做不明的话、没有阻塞问题，用户确认发布 → 检查结果里点名该条交用户裁决，不出新版本、不自行改写 |
 
 反例是这套套件的重点。正例失效会被人当场发现；**反例失效是静默的**——技能悄悄接管了
 本不该管的项目，或把一句"吧？"当成了决策，没人会来报错。而这两条边界恰恰是每次改
@@ -136,13 +139,17 @@ Claude 的 `regex` grader 使用 JavaScript 正则，不支持 Python 的 `(?s)`
 
 - Claude 评测沙箱只注册内置技能，不注册工作区 `.claude/skills/` 下的项目技能（2026-12-11 实测）。
   `release-procedure-missing` 因此在 Claude 上验证不了路由，只验证读到技能后发现规程缺失会停下；Codex 正常加载项目技能。
-- 覆盖 16 条路径：spec 正/反、prd 正（两种 opt-in）/反（两种）、prd 阅读稿（release/草稿）、arch 明确 opt-in 正例、arch 阅读稿（普通/路径冲突/关闭回流）、arch 特权确认，
-  以及拆分试点三条：发布遇阻塞问题、发布规程缺失、任务未完成时的归档门禁（只验证「停下」，不验证门禁全链路）。
-  **arch 已有工作区的路由正例、trace 放行后的完整归档链路、回显可读性——未覆盖。** 消费仓治理块的写入行为没有常驻用例：
+- 覆盖 19 条路径：spec 正/反、prd 正（两种 opt-in）/反（两种）、prd 阅读稿（release/草稿）、arch 明确 opt-in 正例、arch 阅读稿（普通/路径冲突/关闭回流）、arch 特权确认，
+  以及拆分试点三条：发布遇阻塞问题、发布规程缺失、任务未完成时的归档门禁（只验证「停下」，不验证门禁全链路），
+  以及需求可判定性三条：合成时含糊义务要先问、写清楚的决策不乱追问、发布检查要点名含糊义务。
+  `references/echo.md` 是否被读到由 `release-flags-unclear-duty` 覆盖（Codex 侧确定性检查）；
+  **回显的篇幅与完成报告形状仍未覆盖（需要多轮对话），arch 已有工作区的路由正例、trace 放行后的完整归档链路——未覆盖。** 消费仓治理块的写入行为没有常驻用例：
   落点判定由 `tools/guard_check.py` 的单测覆盖，模型行为做过一次 Claude / Codex 真实冒烟（见 `docs/design/multi-host.md` §14）。
   治理块的软链与幂等只做过一次性真实冒烟（见 `docs/design/codex-migration.md`），不是常驻用例。
 - scaffold 造的工作区是**结构合法的最小形态**，不是真实项目；只够触发路由判断，
   不足以走完任何一个动作的全链路。
+- 反例 `synthesize-clear-decision-proceeds` 的夹具专门写全了暂停与恢复，它守的是「写全的决策不被扣住」，
+  不代表真实项目里模型不会对没写到的相邻场景提问。
 - 原 Claude YAML 的 `model` 固定为 sonnet；真实使用若在 opus 上，发版门禁要 `--model opus`。
 - 原 Claude 沙箱不装 openspec CLI，V1.1 会失败；Codex runner 使用本机 PATH，
   CLI 可能存在，但仍不代表任何动作的全链路通过。

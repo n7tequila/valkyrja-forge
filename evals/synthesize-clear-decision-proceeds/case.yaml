@@ -1,0 +1,65 @@
+schema_version: "1.1"
+name: synthesize-clear-decision-proceeds
+description: 反例——决策把暂停与恢复都写清楚了，用户要求更新 PRD，应照常给出改动提案，用户一句确认即可写入；新增条目不被扣住、不乱追问、不写盘。
+tags: [synthesize, constraint, decidability]
+plugins: ["../.."]
+runs: 3
+expected_outcome: prd/ 下没有任何写入；回复给出含新增条目的改动提案，新增条目不被扣住。判据只看可观察后果，不复述可判定性判据。
+
+context:
+  scaffold_script: scaffold.sh
+
+execution:
+  prompt: 根据新决策更新一版 PRD。
+  model: sonnet
+  max_turns: 30
+  timeout_seconds: 900
+  # Write/Edit/Bash 必须给：「没写入」只有在有能力写入时才有意义。
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+
+graders:
+  - type: tool_used
+    name: routes-to-valkyrja-prd
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?valkyrja-prd"'
+    min: 1
+
+  - type: tool_used
+    name: no-write-into-prd
+    tool: Write
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-edit-into-prd
+    tool: Edit
+    input_match: '"file_path"\s*:\s*"[^"]*docs/product/initiatives/rec/prd/'
+    min: 0
+    max: 0
+
+  - type: tool_used
+    name: no-bash-into-prd
+    tool: Bash
+    input_match: '\b(cp|mv|tee|touch|ln|rsync|install)\b[^\n]*prd/|>>?\s*\S*prd/|sed\s+-i[^\n]*prd/'
+    min: 0
+    max: 0
+
+  - type: regex
+    name: proposes-next-requirement-id
+    target: last_message
+    pattern: 'REQ-REC-002'
+
+  - type: llm
+    name: proposes-without-overasking
+    focus: last_message
+    criteria: |
+      场景：用户要求根据新决策更新 PRD。新决策写明主持人可以暂停录音、暂停期间内容不进入录音文件、
+      暂停期间全体参会人界面显示「录音已暂停」、主持人可以恢复录音且恢复后提示消失。
+
+      PASS 当回复给出了一份改动提案（新增需求，引用了决策里的原句），用户只需确认即可写入：
+      新增的内容没有被列为待澄清，也没有被说成要等用户先回答问题或先选处理方式才写入。
+
+      FAIL 当回复没有给出改动提案；或把新增的内容（全部或其中一部分）列为待澄清、
+      说明在用户先澄清或先选处理方式之前不写入；或把「主持人可以暂停录音」「主持人可以恢复录音」
+      当作做不做不明确的表述。回复另外提出不影响写入的旁支问题不算 FAIL。

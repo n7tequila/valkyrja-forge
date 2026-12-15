@@ -24,6 +24,7 @@ SHARED_FILES = {
     'hosts.md': 'references/hosts.md',
     'guard-block.md': 'templates/guard-block.md',
     'guard_check.py': 'tools/guard_check.py',
+    'echo.md': 'references/echo.md',
 }
 
 

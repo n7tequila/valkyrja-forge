@@ -299,12 +299,14 @@ plugin 主路径的职责，兜底脚本不再补造。
 
 ### 前置条件
 
-bash（安装脚本）、python3 ≥ 3.7（trace.py 门禁）、OpenSpec CLI（见下）。
+bash（安装脚本）、python3 ≥ 3.7（PRD 草稿写入、发布、比对和 trace.py 门禁）、OpenSpec CLI（见下）。
 安装脚本与工作流目前只在 macOS/Linux 上验证过；Windows 用户建议走 plugin 主路径。
 
 ### 依赖
 
-`valkyrja-prd` 无外部依赖。
+`valkyrja-prd` 使用 Python 标准库写入草稿、冻结发布稿并比对两者。
+草稿写入和 PRD 发布都依赖相对目录描述符的文件操作和目录锁，请在 macOS 或 Linux 上执行。
+在 Git 工作区中，两项操作都会用 Git 命令行工具检查暂存改动。发布时还会核对 Git 索引中的来源文件及内容是否与 Lint 所用的一致。
 
 `valkyrja-spec` 需要 [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI ≥ 1.9.0：
 

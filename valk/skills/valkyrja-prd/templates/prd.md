@@ -6,9 +6,10 @@ date: <YYYY-MM-DD>
 domain: <DOMAIN>
 ---
 
-# PRD: <产品/功能名称> v<X.Y>
+# PRD: <产品/功能名称>
 
-<!-- 以下至 Requirements 区之前均为人类阅读区，机器不解析。
+<!-- 版本号和 -draft 只写在 YAML 的 version 字段。一级标题只写名称，属于正文。
+     以下至 Requirements 区之前均为人类阅读区，机器不解析。
      各节可选：无实质内容的节直接删除，禁止为填节而编造内容。 -->
 
 ## Background

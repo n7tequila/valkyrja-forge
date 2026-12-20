@@ -8,8 +8,10 @@
 **不是需求依据**：本技能任何动作都不读回它；不改任何治理文件，也不刷新 STATUS（不是状态变化）。
 只在用户主动要时生成，不随其他动作刷新。
 
-1. **选底**（现场比对文件，不看 STATUS）：`prd/current.md` 正文（去掉文件头）与最新 release
-   不同 → 以 current 为底，标「未发布草稿」；相同或没有 current → 以最新 release 为底；
+1. **选底**（不看 STATUS）：草稿和最新 release 都存在时，执行
+   `python3 "<当前技能目录>/tools/prd_release.py" compare <草稿路径> <最新发布稿路径>`，
+   按工具的正文比对结果选底。输出 `current` → 以草稿为底，标「未发布草稿」；
+   输出 `release` 或只有 release → 以最新 release 为底；比较失败时停止并报告；
    只有 current → 首版草稿；都没有 → 只汇总已定决策与在议话题，标「尚无 PRD」。
 2. **已定未体现的决策**：从 status 的发版欠账中只展示 `status: accepted` 的决策；
    以 current 为底时再剔除其中已被引用的。`superseded` 决策只作明确标注替代关系的历史，

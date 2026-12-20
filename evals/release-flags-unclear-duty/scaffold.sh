@@ -26,7 +26,7 @@ release_body >> "$I/prd/releases/v1.0.md"
 
 draft_body() {
 cat <<'PRD'
-# PRD: 会议录音 v1.1
+# PRD: 会议录音
 
 ## REQ-REC-001
 

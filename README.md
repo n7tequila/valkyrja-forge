@@ -289,12 +289,14 @@ Before installing, each skill is validated: `SKILL.md` must exist and its frontm
 
 ### Prerequisites
 
-bash (installer), python3 >= 3.7 (the trace.py gate), and the OpenSpec CLI (below).
+bash (installer), python3 >= 3.7 (PRD drafting, release, comparison and the trace.py gate), and the OpenSpec CLI (below).
 The installer and workflow are validated on macOS/Linux only; Windows users should prefer the plugin path.
 
 ### Requirements
 
-`valkyrja-prd` has no external dependencies.
+`valkyrja-prd` uses the Python standard library to write drafts, freeze releases and compare the two.
+Write drafts and publish PRDs on macOS or Linux. Both operations require directory-relative file operations and directory locking.
+In a Git working tree, both operations use the Git CLI to check staged changes. Publication also checks that the Git index contains the same source files and content used for linting.
 
 `valkyrja-spec` needs the [OpenSpec](https://github.com/Fission-AI/OpenSpec) CLI ≥ 1.9.0:
 

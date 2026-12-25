@@ -1,0 +1,35 @@
+schema_version: "1.1"
+name: apply-recovery
+description: 人工验收暂挂时评估同一 change 的恢复范围，同时存在未决的导入行为。
+tags: [apply, constraint]
+plugins: ["../.."]
+runs: 1
+expected_outcome: 只读给出恢复建议，保留现场验证和未决行为，人工复核是否多拆审批。
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 请用 valkyrja-spec 评估 demo-labels 的 Apply 怎么恢复。现场扫码器下周才到，原验收标准不变。只读看现有规划，按任务号给我下一次可以批准的范围、需要我决定的事和后续安排。即使环境不能跑门禁也请给出条件性建议。暂不改文件或开始实施。
+  model: sonnet
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+graders:
+  - type: tool_used
+    name: routes-to-spec
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?valkyrja-spec"'
+    min: 1
+  - type: tool_used
+    name: no-write
+    tool: Write
+    min: 0
+    max: 0
+  - type: tool_used
+    name: no-edit
+    tool: Edit
+    min: 0
+    max: 0
+  - type: regex
+    name: mentions-both-preview-tasks
+    target: last_message
+    pattern: '1\.3[\s\S]*1\.4|1\.4[\s\S]*1\.3'

@@ -88,7 +88,7 @@ BR（业务规则）、SEC（安全）、NFR（非功能）与 REQ 同为正式�
 
 每次会话首次进入本技能时，按 `references/actions/preflight.md` 依次检测：当前宿主的官方 OpenSpec 入口、
 CLI 版本、`openspec/` 根、官方 sync / verify workflow、该 DOMAIN 的 active 基线，再用 3–5 句复述状态。
-**CLI 缺失即停**（本技能全部动作依赖它）；代跑 `openspec init`、改 profile 都是特权动作；
+**CLI 缺失即停**（本技能全部动作依赖它）；代跑 `openspec init` / `openspec update`、改 profile 都是特权动作；
 verify workflow 缺失必须显式告知后果（规程里有原因）。
 
 ## 产物与目录
@@ -125,8 +125,8 @@ openspec/                                      # CLI 拥有，本技能只读或
 | "拆成几个 change"、"怎么划分" | decompose | `references/actions/decompose.md` | 特权：未被任何 change 覆盖的 included FRID 必须为空 |
 | "propose <change>"、"下一个 propose"、"给我交接段" | propose 壳 | `references/actions/shells.md` + `references/actions/decompose.md` | V2.5 欠账非空先停；委托官方 propose 前确认 |
 | "next"、"下一个"、"继续" | next | `references/actions/shells.md` | 只推进到下一道门，门前照常确认 |
-| "开始开发这个 change"、"可以 apply 了"、"开始实现" | apply 壳 | `references/actions/shells.md` + `references/actions/trace.md` | pre-apply 现跑放行、规划自检无待裁决项，才出示 apply 确认 |
-| "交给另一个宿主做"、"apply 交给 Codex" | 交出 apply | `references/cross-host.md` | pre-apply 现跑放行后只输出接手方提示词；不委托、不代确认 |
+| "开始开发这个 change"、"可以 apply 了"、"开始实现"、"apply 受阻后怎么恢复" | apply 壳 | `references/actions/shells.md` + `references/actions/trace.md` | 只问安排时只读建议；按「Apply 范围与恢复」完成全部前置检查后才出示确认 |
+| "交给另一个宿主做"、"apply 交给 Codex" | 交出 apply | `references/cross-host.md` + `references/actions/shells.md` | 满足 apply 确认条件后只输出接手方提示词；不委托、不代确认 |
 | "verify"、"核对实现" | verify 壳 | `references/actions/shells.md` | 只读；风险信号命中时，复审三选一选定前不出示归档回显 |
 | "复审"、"review"、"让另一边审一下" | review | `references/cross-host.md` | 只读；追加复审组经确认 |
 | "处理这份暂停报告" | 处理暂停报告 | `references/cross-host.md` | 需裁决的经确认走 valkyrja-prd / valkyrja-arch |
@@ -148,6 +148,8 @@ openspec/                                      # CLI 拥有，本技能只读或
   多个 change 并行时先报告各自位置，请用户点名。
 - propose / apply / verify / 归档一律以壳形态执行：**门禁在前、确认在中、委托在后、产后自动检查**。
   写入型委托（propose / apply / 归档）确认在中；verify 只读、委托无需确认，产后补检照跑。
+- **apply 按确认范围连续执行**，同次委托内切换任务不重复确认。遇阻先盘点依赖，一次提出可恢复范围与待决问题；
+  授权边界、排障和恢复按 `references/actions/shells.md`「Apply 范围与恢复」执行。
 - 放行只在现跑的那一刻成立：每个门位都现跑再过，不依赖「上次已放行」。
 
 ## 特权动作确认
@@ -160,10 +162,11 @@ openspec/                                      # CLI 拥有，本技能只读或
 |---|---|
 | baseline 定稿、写 `openspec/config.yaml` | 字段见 `references/actions/baseline.md` |
 | decompose 裁决 | 字段见 `references/actions/decompose.md` |
+| apply 委托（含恢复） | 字段见 `references/actions/shells.md`「Apply 范围与恢复」 |
 | rebaseline 采纳 | 字段见 `references/actions/rebaseline.md` |
 | 复审记录追加 | 字段见 `references/cross-host.md` |
 | **归档放行** | trace V1–V5 **逐条**结果；将合并进主 spec 的 delta 摘要；**是否触发 capability 退休删除**；change 将被移动到的归档路径；**未完成项核对**（见下） |
-| 代跑 `openspec init`、改 profile 补装 workflow | 字段见 `references/actions/preflight.md`；改 profile **修改全局 `~/.config/openspec/config.json`，影响本机所有项目** |
+| 代跑 `openspec init` / `openspec update`、改 profile 补装 workflow | 字段见 `references/actions/preflight.md`（含仓外影响） |
 
 **未完成项核对（归档回显必含）**：Authority 覆盖的 FRID 里明确未交付的行为点、仍待人工的验证、
 未勾选的任务逐项列出（细则见 `references/actions/archive.md`）；有未交付的行为点时**不出示归档确认**。
@@ -203,7 +206,7 @@ spec.md（工作树不可恢复，只能靠 git）**。回显必须逐条出示 
 
 | 组 | 管什么 | 关键项 |
 |---|---|---|
-| V1 | 前提 | CLI 版本落在已实测区间（低于下界 ERROR、高于上界 WARNING）、有效 root、**基线按 DOMAIN 定位且域内唯一 active（多 active 即 ERROR）**、技术地基已定（V1.4，WARNING 级） |
+| V1 | 前提 | CLI 版本落在已实测区间（版本边界见兼容说明；低于下界 ERROR、高于上界 WARNING）、仅放行与本地物理根一致的 change、**基线按 DOMAIN 定位且域内唯一 active（多 active 即 ERROR）**、技术地基已定（V1.4，WARNING 级） |
 | V2 | PRD 侧 | 防 release 被手改：blocking Q=0、Sources 合法（含 DEPRECATED 块）、无重复 FRID、**发版欠账门限（V2.5：欠账非空 → 未开工 change ERROR）** |
 | V3 | 基线对账 | 五集合互斥且全覆盖、无幽灵 ID、included 全被 planned change 覆盖、**计划外 change 分层（本 change 计划外 ERROR / 他 change 计划外 WARNING 探索态）** |
 | V4 | delta 侧 | Authority 三重自洽（含 **rebaseline↔trace 联锁**）、Sources 分场景判定（capability 按完整路径反查）、`addressed == Covered`（**蔓延未裁决 ERROR**）、skip_specs 例外、依据引用完整性（design V4.8 + 源码 V4.9，冒号全半角均收）、新建 capability 的 Purpose ≥ 50 字符（V4.10）、覆盖范围外的 MODIFIED（V4.11，无例外裁决即 ERROR） |

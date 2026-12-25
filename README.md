@@ -307,7 +307,9 @@ openspec init --tools claude    # run inside the target product repo
 openspec init --tools codex
 ```
 
-`openspec init` generates the official workflow skills according to your current profile. The official `core` profile **does not include `verify`**. For the full loop, use `openspec config profile` to select a custom workflow set including propose, apply, verify, sync, and archive, then run `openspec update` in the product repo. This is an explicit user configuration choice; the skill never silently changes a global profile. See [OpenSpec compatibility](valk/skills/valkyrja-spec/references/openspec-compatibility.md) for host-specific paths and calls.
+OpenSpec 2.4.1 is verified with project-scoped skills: append `--scope project` to the init commands above. Older CLIs without this option keep the original commands. The minimum supported version remains 1.9.0; see the compatibility notes for tested coverage.
+
+`openspec init` generates the official workflow skills according to your current profile. The official `core` profile **does not include `verify`**. For the full loop, use `openspec config profile` to select a custom workflow set including propose, apply, verify, sync, and archive, then run `openspec update` in the product repo. Check migration and cleanup before running init or update. Even a project install can affect your global profile and legacy prompts. See [OpenSpec compatibility](valk/skills/valkyrja-spec/references/openspec-compatibility.md) for host-specific paths and calls.
 
 ---
 
@@ -352,7 +354,7 @@ valkyrja-forge/
 ## Status and next steps
 
 - `valkyrja-prd` has been validated on a real project; the PRD it produced was good enough to feed straight into development.
-- `valkyrja-spec` has been through several rounds of review and revision, and its format contracts are all empirically verified against OpenSpec (verified range [1.9, 2.0]: the `Sources:` line does not trip `validate`, survives the merge into the main spec, is machine-extractable, and nested capabilities archive under their full paths). **The full pipeline has completed its first real end-to-end run — archive, the first V6 eight-block ledger, and a full post-run review with fixes included.**
+- `valkyrja-spec` has been through several rounds of review and revision, and its format contracts are all empirically verified against OpenSpec (see [tested versions](valk/skills/valkyrja-spec/references/openspec-compatibility.md)). The `Sources:` line does not trip `validate`, survives the merge into the main spec, is machine-extractable, and nested capabilities archive under their full paths. **The full pipeline has completed its first real end-to-end run — archive, the first V6 eight-block ledger, and a full post-run review with fixes included.**
 
 Planned:
 

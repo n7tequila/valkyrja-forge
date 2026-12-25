@@ -7,7 +7,9 @@
 >
 > 以下行为均为对 OpenSpec **v1.9.0 实测确认**，非文档推断；
 > 标注 (1.10.0) 的条目在 v1.10.0 上补测，标注 (2.0.0) 的在 v2.0.0 上实测（2026-11-13）。
-> trace.py 的 V1.1 以 **[1.9, 2.0] 为已实测验证区间**：端点 1.10.0 与 2.0.0 实测，
+> trace.py 的 V1.1 以 **[1.9.0, 2.4.1] 为已实测验证区间**：保留 1.9.0 下界；
+> 2.4.1 于 2026-12-25 在隔离消费仓复验，1.9.0 / 2.0.0 / 2.4.0 同组回归通过（保留旧版损坏 YAML 的已知差异）。
+> 2.1–2.3 未逐版安装，不代表每个中间版本均已实测；
 > 1.11–1.17 未逐版安装，按官方发布说明逐条核对过与第六节相关的改动。
 > 高于区间只 WARNING 不拦，但升级后应回到本文件逐条复验第六节的依赖行为再抬区间上界。
 > npm 安装自 1.16 起要求 Node ≥ 22.12；不满足时用官方独立安装包。
@@ -22,6 +24,25 @@
 
 ### `openspec init` 的副作用
 
+(2.4.1) **默认改为全局技能安装**，不再保证项目目录内有官方技能。
+本仓复验采用 `openspec init --scope project --tools <宿主 ID>`，显式保持项目级安装；
+该选择写入 `openspec/config.yaml` 的 `skillsScope: project`，后续 `openspec update` 保留它。
+2.4.0 接受同一参数但 init 不保存该选择，更新前重新核对作用域。
+旧 CLI 不支持 `--scope` 时沿用原命令，不传此参数；先以 `openspec init --help` 核对。
+用户已有全局安装时，按宿主给出的实际加载路径或 `references/hosts.md` 第二节的全局路径
+检查完整 SKILL.md；项目缺副本不等于缺 workflow。两处都有且加载来源不明时先报告歧义。
+**代跑 init/update 前先查写入范围。** `--scope project` 只限定技能安装位置。
+即使技能装在项目内，已有 workflow 且全局未显式设置 profile 时，2.4.1 扩展安装或
+首次更新仍可能推断并保存全局 profile，提示「已是最新」也可能写入。另查旧版宿主产物，
+尤其是 Codex 用户目录下的 `prompts/opsx-*.md`，1.9.0 可能删除同名自定义提示。
+
+- 只读查实际配置路径、显式设置、已装宿主和旧文件。支持时先跑 `openspec update --dry-run --json`，
+  检查配置写入、技能增删、迁移、待选择项及失败。预演仅覆盖对应的 update，不代替 init 检查。
+- 无预演时按当前 CLI 的迁移规则核对已有文件。无法确定写入或删除边界时不代跑。
+  回显字段见 `references/actions/preflight.md`。执行时如出现范围外迁移或切换安装位置的提示，停下核对。
+2.4.1 全局安装只核对了默认行为与安装源码，未做全局更新或模型委托端到端测试。
+版本依据：[官方 v2.4.1 发布说明](https://github.com/Fission-AI/OpenSpec/releases/tag/v2.4.1)。
+
 宿主由当前会话或用户显式指定，不由仓库里的目录推断。
 
 (2.0.0) **所有宿主共用 `.agents/skills/openspec-*/SKILL.md` 一份正文**，按当前 profile 生成；
@@ -33,41 +54,31 @@ Codex 用 `openspec init --tools codex`，直接读 `.agents/skills/`。各宿�
 `.agents/skills/.openspec-target` 逐行记宿主（Claude 一行为 `claude own-files`）。
 
 1.x 旧项目：Claude 在 `.claude/` 下生成独立 skills 与 `/opsx:*` 命令（受 delivery 影响），
-Codex 为 skills-only；遇到时建议升级 CLI 后在项目内跑 `openspec update`（经确认，会改项目文件）。
+Codex 为 skills-only；遇到时建议升级 CLI 后在项目内跑 `openspec update`（先查上述影响并确认）。
 **数量随 profile 而变，不要向用户断言固定数量**。
-本技能代跑前须回显完整命令行与将创建的文件清单，经人确认。
 
 root 已存在而当前宿主未配置时，以对应 init 补配置；另一个宿主的产物不算本宿主可用。
 旧 Codex `.codex/skills/` 交给官方 init/update 协调：官方只在替代品写入后清理可识别的
-受管旧产物，保留自定义和已偏离内容；不手工扫掉整个目录。
+受管旧技能；不要把这条当成全局旧提示词的保留保证，不手工扫掉整个目录。
 `.agents/skills/` 可能由 `agents` 或其他宿主维护，仅有目录不代表已按 Codex 配置；
 有 `.agents/skills/.openspec-target` 时读取宿主标识，旧无标识产物读生成的调用语法
 （`$openspec-*` 为 Codex，只有 `/openspec-*` 则为通用宿主）。
-需要转为 Codex 时先回显影响，再显式 `openspec init --tools codex`。
+需要转为 Codex 时先回显影响，再显式 `openspec init --tools codex`（支持作用域参数时按上文追加 `--scope project`）。
 
 ### 缺 workflow 时的补救：先判 profile，再决定手段
 
-评审曾建议「缺什么就跑 `openspec update`」。**实测推翻**：
-`update` 按当前 profile 重新生成，profile 若排除了该 workflow，跑了也是空操作。
+先用 `openspec config list` 确认有效 profile、来源和 workflow（以当前 CLI 支持的只读命令为准）。
+默认 core 可没有显式 workflows 字段，`openspec config get workflows` 因此可能退出 1。
+core 按当前版本内置集合判断；custom 核对显式选择及隐式依赖（2.4.1 的 archive 会带上 sync）。
+如预演显示将迁移 profile，同时核对迁移后的集合。无法判定或配置损坏时先报告，不能猜测或改写。
 
-```
-openspec config get workflows
-     │
-     ├── 含目标 workflow，但当前宿主的 SKILL.md 缺失或不可读
-     │      → 宿主未配置则经确认 init 对应宿主；否则是安装产物过期，
-     │        经确认项目内跑 `openspec update`（不改全局，可能刷新已配置的多个宿主）
-     │
-     └── 不含目标 workflow（如 profile=custom 且排除了它）
-            → `openspec update` 是空操作，跑了也不会装上。
-              改 profile：sync 可用 `openspec config profile core`；
-              verify 必须通过 `openspec config profile` 选择包含 verify 的 custom 集。
-              **core 不含 verify，切回 core 不能补装 verify。**
-              **这修改全局 ~/.config/openspec/config.json，影响本机所有项目**，
-              属特权动作，必须经人确认后才执行；选择后在项目运行 update。
-```
+- 已启用但缺入口：未配置当前宿主时补 init，已配置时按实际作用域更新。
+- 未启用：直接 update 不会补齐目标，还可能清理被排除的技能。先提议通过
+  `openspec config profile` 选择包含目标的工作流，说明会影响其他项目。选择后重新核对更新计划，若提示立即应用且尚未确认更新，选 No。
+- 上述写入按 `references/actions/preflight.md` 回显并经确认，禁止顺带改 profile。
 
-检测以当前宿主根下完整 `SKILL.md` 为准（软链按解析后的目标判定）：Claude `.claude/skills/`、
-Codex `.agents/skills/`。仅 1.x 旧项目可能出现 Claude delivery=commands 而技能未生成：
+检测以当前宿主实际加载路径下完整 `SKILL.md` 为准（项目/全局按上文判定，软链解析后检查）；
+项目级路径为 Claude `.claude/skills/`、Codex `.agents/skills/`。仅 1.x 旧项目可能出现 Claude delivery=commands 而技能未生成：
 此时可用已存在的 `/opsx:*` 命令委托，或建议升级 CLI 后 `openspec update`；2.0 起无此分支。propose/apply/verify 委托前分别检测实际入口，
 调用形态按当前宿主查 `references/hosts.md` 第一节；不要把 Claude 的 `/openspec-apply-change`（1.x 为 `/opsx:apply`）写成不存在的 `$openspec-apply`。
 
@@ -77,7 +88,7 @@ Codex `.agents/skills/`。仅 1.x 旧项目可能出现 Claude delivery=commands
 
 | workflow | 缺失后果 | 是否有替代 |
 |---|---|---|
-| `openspec-sync-specs` | 官方 archive skill 的合并链断裂 | **有**——归档改走 CLI（见下） |
+| `openspec-sync-specs` | valk 不委托官方 archive skill，2.4.1 官方能力见下 | **有**——归档改走 CLI（见下） |
 | `openspec-verify-change` | 状态机中「实现代码 ↔ change artifacts」一环缺失 | **无** |
 
 **verify 不在官方 `core` profile 内**（core ＝ propose / explore / apply / update /
@@ -86,6 +97,12 @@ sync / archive），因此一个刚 `openspec init` 的标准项目**大概率�
 > **verify 缺失比 sync 缺失严重**：本技能的 trace 只管 PRD ↔ spec，
 > 不做「代码 ↔ artifacts」这件事，缺了它就没有任何替代方案，闭环会缺一段。
 > 缺失时必须显式告知用户这一后果，而不是一句「可补装」带过。
+
+### 本地目标与 store
+
+2.4.1 的显式 `--store` 可选中另一份同名 change，项目指针和全局 `defaultStore` 也可能改变选根。
+valk 支持范围见 `references/trace-contract.md` V1.2。1.9.0 的 Apply 任务未提供 `sourcePath`，
+仍可通过 `status.changeRoot` 和 Apply 的 `changeDir` 核对目标。
 
 ### 宿主没给出技能路径时定位 trace.py
 
@@ -102,7 +119,11 @@ trace（pre-archive）放行后，**优先委托 CLI**：`openspec archive <chan
 → 失败时回滚的完整实现，**不依赖 `openspec-sync-specs` skill 是否安装**；
 且官方 archive *skill* 的设计原则是「警告不阻塞」，与本技能的门禁语义相悖。
 
-若用户偏好走官方 skill 路径，须先确认 sync workflow 已安装，否则合并链断裂。
+**2.4.1 官方能力。** 实测生成的 `openspec-archive-change/SKILL.md` 允许在选择同步但缺少独立
+`openspec-sync-specs` 时，由代理在归档流程内合并 delta 并校验主规格。
+
+**valk 的委托限制。** 用户指定官方 archive skill 时仍须先确认当前宿主已安装且能读取独立 sync workflow，
+并按 `references/actions/archive.md` 核对委托前提。缺失时不代做内联合并，说明限制并提议 CLI 路径，按原门禁确认。
 
 ## 三、config.yaml 注入：抑制 propose 重新追问已决事项
 
@@ -174,8 +195,9 @@ openspec instructions specs --change <任一change> --json
 - proposal.md 增加自定义 `## Requirement Authority` 节不影响 `validate --strict`
 - `openspec list --changes --json` 返回 `{"changes":[...], "root":{...}}`——
   解析时须取 `changes` 键，直接迭代顶层会把 `"changes"`/`"root"` 当成 change 名
-- `rules` 注入**只出现在带 `--change` 的 instructions 输出**中；不带 `--change`
-  时静默不含任何 rules——**无 change 的仓里验证注入必须先
+- `rules` 注入验证必须使用带 `--change` 的 instructions 输出；历史记录中不带该参数
+  曾静默不含 rules，本轮 1.9.0 / 2.0.0 / 2.4.1 在已有 change 时均直接退出 1，提示缺少 `--change`。
+  **无 change 的仓里验证注入必须先
   `openspec new change` 造一次性探针 change**，验证后删除其目录，
   否则「探针为空」与「注入失效」不可区分（零对象 ≠ 零发现）
 - (2.0.0) 以上各条与下面的嵌套 capability 在 2.0.0 上复验通过；另实测：
@@ -193,3 +215,9 @@ openspec instructions specs --change <任一change> --json
   「Applying changes to openspec/specs/payments/refunds/spec.md」——
   capability 身份是 specs/ 下**完整相对路径**，归档合并保持嵌套、不压平。
   trace 的主 spec 反查必须同口径（trace-contract.md「capability 身份」节）
+
+- (2.4.1) `tests/test_openspec_compatibility.py` 复验：Claude/Codex 项目级 init/update、
+  Sources 的严格校验与 ADDED/MODIFIED 归档保留、嵌套 capability、Purpose 保留及主 spec 严格校验、
+  自定义 Authority、list JSON、配置注入及损坏 YAML、追加复审任务与普通 follow-up 列表。
+  另验证 2.4.1 默认 profile、更新预演及实际迁移、创建、实施和归档的生命周期指令及实施配置错误的返回值。
+  `tests/test_openspec_codex.py` 复验安装后的 trace 与 status；上述均为真实 CLI，非模型行为评测。

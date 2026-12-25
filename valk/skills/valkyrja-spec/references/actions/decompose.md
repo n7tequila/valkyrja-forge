@@ -13,7 +13,7 @@
 
 **交接段现算生成**（decompose 的只读伴生，不落盘）：用户说「下一个 propose」或「propose <change>」时现场组装，
 成分与格式见 [references/planning-rules.md](references/planning-rules.md) 第三节。生成后**默认走 propose 壳**：
-经确认委托官方 propose，产后自动 trace（pre-apply）+ 规划自检。此时交接段是交给官方 propose 的内部材料，
+先按 `references/actions/shells.md` 核对生命周期，经确认委托官方 propose，产后自动 trace（pre-apply）+ 规划自检。此时交接段是交给官方 propose 的内部材料，
 回显标明「供官方 propose 使用，无需复制」，不以可粘贴的代码块呈现——它不是跨宿主的交出提示词；
 用户说明只要交接段自行去贴时，才以可复制的块交付，交付后即停、不代跑。
 

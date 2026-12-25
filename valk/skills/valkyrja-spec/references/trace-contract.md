@@ -98,11 +98,17 @@ RENAMED    addressed = 主 spec 中 FROM 所指 Requirement 的 Sources
 ## 检查清单 V1–V6
 
 **V1 前提**
-- V1.1 CLI 可用且版本落在**已实测验证区间**（当前 [1.9, 2.0]，区间常量在 trace.py 顶部）：
+- V1.1 CLI 可用且版本落在**已实测验证区间**（当前 [1.9.0, 2.4.1]，按 major/minor/patch 比较，区间常量在 trace.py 顶部）：
   未安装/低于下界 → ERROR；高于上界 → WARNING「兼容性断言可能失效，核对
   openspec-compatibility.md 第六节」——本仓的全部兼容断言都钉在实测版本上，
   无上界告警时 CLI 大版本变更会让 trace 以假结果运行（机制静默失效教训的自我应用）
-- V1.2 `openspec context --json` 返回有效 root
+- V1.2 **仅支持产品仓本地根**。从产品仓根运行，解析软链后核对绝对路径。
+  仅仓根别名可等价，`openspec/changes/<单一名称>` 必须是该仓根下原位的真实目录。
+  显式选择 store 时直接停止，不得去掉选择另查本地同名 change。脚本不接受 `--store`。
+  `context`、`status`、`list`、`validate` 及 pre-apply 的 `instructions apply` 各自返回的
+  `root.path` 都须等于产品仓根，不能指向 store。核对 status 的 `changeName` 和 `changeRoot`，
+  pre-apply 另核对指令的 `changeName` 和 `changeDir`。任务提供 `sourcePath` 时须指向该 change 内的文件。
+  目标不符或无法核对即 ERROR 并停止。委托时仍按 `references/actions/shells.md` 核对实时目标。
 - V1.3 基线**按 DOMAIN 定位且域内唯一 active**：先从本 change proposal 的
   `Baseline:` 声明解析出目标基线的 `domain`，在该 DOMAIN 内取 active 基线；
   恰好一个 → 通过（报告含 DOMAIN）；零个 → ERROR；**多于一个 → ERROR**
@@ -286,7 +292,8 @@ V1–V5（含 V4.8–V4.11）的确定性部分已实现为本技能 `tools/trac
 
 0/1 可直接作 CI 门禁；**2 表示门禁没有跑完**（malformed 输入、缺参、异常），
 须先修输入或环境——工具故障与门禁 ERROR 不共用退出码，CI 与 LLM 据此分流。
-`--stage` 只改报告头的时机标注（归档壳传 `pre-archive`），判定逻辑两时机相同。
+默认 `pre-apply`，归档壳传 `--stage pre-archive`，两者的目标核对差异见 V1.2。
+`--skip-cli` 仅供离线夹具，结果不得用于放行。
 运行前提：python3 ≥ 3.7（脚本自检）；执行端应先确认 `python3` 可用
 （Windows 无此别名时改用 `python` / `py -3`）。
 **语义判断不在脚本内**——拆分完整性、DEC 范围覆盖仍由人核对；

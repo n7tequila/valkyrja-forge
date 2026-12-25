@@ -204,6 +204,10 @@ verify 缺失没有任何替代——闭环会缺「代码 ↔ artifacts」一�
 | **多宿主阶段一：按动作拆分（2026-12-11，纸面推演 + 外部评审）** | SKILL.md 45,482 字节，超出 Antigravity 的 24,000 字节加载上限近一倍；0.14.1 的瘦身只挪细节、未重跑评测 | 各动作规程、前提检测、next 与动词壳细节逐字移入 `references/actions/`，契约一～三与产物落点理由移入 `references/contracts.md`，跨宿主一节并入 `cross-host.md`，各特权动作的回显字段归各自规程；主文件保留宪法、FRID、路由表（含「执行前必读」「何时必须停」）、特权确认总表（归档放行整行保留）、next「永不免去任何确认」、V1–V6 摘要表与放行规则；正文调用名改裸名，`openspec-compatibility.md` 作为 OpenSpec 版本兼容事实豁免调用名门禁、当前调用形态只在宿主表。45,482 → 22,013 字节；新增归档门禁用例。详见 `docs/design/multi-host.md` |
 | **多宿主阶段二：治理块迁移（2026-12-11，纸面推演 + 真实冒烟）** | CLAUDE.md 与 AGENTS.md 各写一份块会漂移 | 正文只写仓根 AGENTS.md，Claude 经 `.claude/rules/valkyrja.md` 读到，CLAUDE.md 不改；新增 `tools/guard_check.py`，check 改为调用它；Claude/Codex 真实冒烟通过（Claude 的 `.claude/` 写入需用户放行）。详见 `docs/design/multi-host.md` §14 |
 | **回显形状（2026-12-15，0.17.0）** | 同 valkyrja-prd.md 同日行 | 「回显可读性」段改为指向共享文件 `references/echo.md`（三技能逐字相同的指针段）；路由表不动。依据与评测结果见 valkyrja-prd.md 宿主演进记录同日行，不在此复述 |
+| **OpenSpec 2.4.1（2026-12-25，真实运行）** | 默认全局安装，隔离配置目录仍会写入全局技能。已有 change 时 2.0.0 与 2.4.1 缺少 `--change` 均报错 | 兼容上限扩至 2.4.1，V1.1 按补丁版本比较，测试显式使用项目作用域。版本证据及限制见 `openspec-compatibility.md` |
+| **Apply 连续执行与恢复（2026-12-25，真实运行）** | 试点仓人工验收暂挂后，逐项改写规划、提交、再授权。先确认执行范围、后发现已知依赖冲突，又改了一轮规划 | `references/actions/shells.md` 明确同次委托范围和恢复条件，暂停时集中盘点依赖与裁决。脱敏用例见 `evals/apply-recovery/`，多轮复跑方法见 `evals/README.md` |
+| **安装影响与 Apply 边界（2026-12-25，外部评审、真实运行）** | 项目级安装仍可能改用户配置。trace 放行时官方指令仍可能包含额外动作或配置错误。恢复建议曾在裁决前要求分批开工 | 兼容说明区分安装和迁移，真实 CLI 测试隔离用户目录。委托官方技能前核对生命周期指令，交接及返工传递限制，待裁决时仅提供条件性安排。详见 `references/actions/shells.md` 与 `references/cross-host.md` |
+| **委托目标与交接（2026-12-25，外部评审、真实运行）** | 本地与外部 store 的同名 change 均可返回 ready，原门禁只核本地。接手方缺少核对现场的依据 | V1.2 绑定本地物理根和 change。交出与恢复携带基准和工作区信息。归档兼容说明区分官方内联合并能力与 valk 委托限制 |
 
 其中「首个 change 评审」一行的两项产出是这份记录里最值钱的部分：
 

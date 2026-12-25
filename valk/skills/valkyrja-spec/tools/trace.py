@@ -18,6 +18,7 @@
 设计文档/工具/skill 三载体漂移在本项目已发生过（V4.8 首次遗漏 skill 本体）。
 """
 import json, os, re, subprocess, sys, glob, traceback
+from pathlib import Path
 
 if sys.version_info < (3, 7):
     print('TOOL ERROR: 需要 Python ≥ 3.7（当前 %s.%s）' % sys.version_info[:2]); sys.exit(2)
@@ -42,7 +43,7 @@ SRC_RE = re.compile(rf'^Sources:\s*({FRID})(\s*,\s*{FRID})*\s*$')
 # 依据标注共用正则：冒号全角/半角均可、可省略。V4.8 与 V4.9 必须同一常量，
 # 两处各写一份曾漂移出「全角冒号在 design.md 静默放行」的假通过。
 CITE_RE = re.compile(r'依据[:：]?\s*((?:A?DEC)-[A-Z][A-Z0-9_]*-\d{3})')
-VER_MIN, VER_MAX = (1, 9), (2, 0)  # OpenSpec 已实测验证区间，见 references/openspec-compatibility.md
+VER_MIN, VER_MAX = (1, 9, 0), (2, 4, 1)  # OpenSpec 已实测验证区间，见 references/openspec-compatibility.md
 
 E, W, OK = [], [], []
 def err(c, m): E.append(f"{c}  {m}")
@@ -89,6 +90,29 @@ if not os.path.isdir(R):
     print(f'TOOL ERROR: 产品仓库根不存在或不是目录: {R}\n{USAGE}'); sys.exit(2)
 CHDIR = os.path.join(R, 'openspec/changes', CH)
 
+def physical_path(value):
+    if not isinstance(value, str) or not Path(value).is_absolute():
+        raise ValueError(f'无法核对绝对路径 {value!r}')
+    return Path(value).resolve(strict=True)
+
+
+def local_json(command, *args):
+    """每条命令独立选根，不能拿 context 的成功替后续命令背书。"""
+    rc, out, stderr = sh('openspec', command, *args, '--json', cwd=R)
+    if rc and command != 'validate':
+        raise ValueError(f'{command} 退出码 {rc} {stderr.strip() or out.strip()[:300]}')
+    data = json.loads(out)
+    root = data['root']
+    if (root.get('source') == 'store' or root.get('store_id') is not None
+            or physical_path(root['path']) != repo):
+        raise ValueError(f'{command} 选中了非本地 root {root}')
+    if command in ('status', 'instructions'):
+        field = 'changeRoot' if command == 'status' else 'changeDir'
+        if data['changeName'] != CH or physical_path(data[field]) != change_dir:
+            raise ValueError(f'{command} 目标与 {change_dir} 不一致')
+    return rc, data
+
+
 # ---------- V1 前提 ----------
 if SKIP_CLI:
     # 夹具/离线模式：显式跳过 CLI 依赖项（V1.1/V1.2/V5），只验集合代数层。
@@ -98,24 +122,44 @@ if SKIP_CLI:
 else:
     rc, out, _ = sh('openspec', '--version')
     ver = out.strip()
-    vm = re.search(r'(\d+)\.(\d+)', ver)
+    vm = re.search(r'(\d+)\.(\d+)(?:\.(\d+))?', ver)
+    version = tuple(int(part or 0) for part in vm.groups()) if vm else None
     if rc == 127:
         err('V1.1', 'openspec CLI 未安装或不在 PATH（npm 全局安装，见 OpenSpec 官方 README）')
     elif rc != 0 or not vm:
         err('V1.1', f'CLI 不可用或版本无法解析: {ver or "(无输出)"}')
-    elif (int(vm.group(1)), int(vm.group(2))) < VER_MIN:
+    elif version < VER_MIN:
         err('V1.1', f'CLI 版本过低: {ver}（需 ≥ {VER_MIN[0]}.{VER_MIN[1]}）')
     else:
         ok('V1.1', f'CLI {ver}')
-        if (int(vm.group(1)), int(vm.group(2))) > VER_MAX:
-            warn('V1.1', f'CLI {ver} 高于已实测验证区间（≤ {VER_MAX[0]}.{VER_MAX[1]}）——'
+        if version > VER_MAX:
+            warn('V1.1', f'CLI {ver} 高于已实测验证区间（≤ {VER_MAX[0]}.{VER_MAX[1]}.{VER_MAX[2]}）——'
                          f'兼容性断言可能失效，升级前核对 references/openspec-compatibility.md 第六节')
 
-    rc, out, _ = sh('openspec', 'context', '--json', cwd=R)
     try:
-        root = json.loads(out)['root']['path']; ok('V1.2', f'root={os.path.basename(root)}')
-    except Exception:
-        err('V1.2', 'openspec context 未返回有效 root'); root = None
+        repo = Path(R).resolve(strict=True)
+        local_json('context')
+        change_dir = repo / 'openspec' / 'changes' / CH
+        if (CH in ('', '.', '..') or Path(CH).name != CH or CH.startswith('-')
+                or not change_dir.is_dir() or change_dir.resolve(strict=True) != change_dir):
+            raise ValueError(f'无法确认本地 change 目录 {CHDIR}')
+        _, status_data = local_json('status', '--change', CH)
+        if STAGE == 'pre-apply':
+            _, apply_data = local_json('instructions', 'apply', '--change', CH)
+            tasks = apply_data['tasks']
+            if not isinstance(tasks, list) or not all(isinstance(t, dict) for t in tasks):
+                raise ValueError('无法核对 Apply 任务来源')
+            for task in tasks:
+                if 'sourcePath' in task:
+                    source = physical_path(task['sourcePath'])
+                    if change_dir not in source.parents or not source.is_file():
+                        raise ValueError(f'任务来源不在本 change 内 {source}')
+        _, listing = local_json('list', '--changes')
+        validate_rc, validation = local_json('validate', CH, '--type', 'change', '--strict')
+        ok('V1.2', f'本地 root={repo}，change={CH}')
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        err('V1.2', f'无法核对本地 root 与 change，停止检查（{exc}）')
+        report_and_exit()
 
 # V1.3 基线定位（DOMAIN 感知）：一个仓库可能同时存在多个 DOMAIN 的基线（契约一的
 # 动机场景）。定位顺序：change 声明的 Baseline: → 其 frontmatter domain → 该 DOMAIN
@@ -309,11 +353,10 @@ def _disk_changes():
 if SKIP_CLI:
     disk = _disk_changes()
 else:
-    rc, out, _ = sh('openspec', 'list', '--changes', '--json', cwd=R)
     try:
         # 返回体形如 {"changes":[{"name":...}], "root":{...}} —— 必须取 changes 键，
         # 直接迭代顶层会把 "changes"/"root" 当成 change 名。
-        disk = {c['name'] for c in json.loads(out)['changes']}
+        disk = {c['name'] for c in listing['changes']}
     except Exception:
         disk = _disk_changes()
 built, unbuilt, unplanned = disk & set(plan), set(plan) - disk, disk - set(plan)
@@ -624,18 +667,20 @@ if SKIP_CLI:
     ok('V5.1', '跳过（--skip-cli 夹具模式，未跑 validate）')
     ok('V5.2', '跳过（--skip-cli）')
 else:
-    rc, out, _ = sh('openspec', 'validate', CH, '--type', 'change', '--strict', '--json', cwd=R)
     try:
-        it = json.loads(out)['items'][0]
-        ok('V5.1', 'openspec validate --strict 通过') if it['valid'] else err('V5.1', f"validate 失败: {it['issues']}")
+        it, = validation['items']
+        if it['id'] != CH or it['type'] != 'change':
+            err('V5.1', 'validate 目标与本 change 不一致')
+        elif validate_rc or it['valid'] is not True:
+            err('V5.1', f"validate 失败: {it['issues']}")
+        else:
+            ok('V5.1', 'openspec validate --strict 通过')
     except Exception:
         err('V5.1', 'validate 输出无法解析')
 
-    rc, out, _ = sh('openspec', 'status', '--change', CH, '--json', cwd=R)
     try:
-        d = json.loads(out)
-        need = d.get('applyRequires') or []
-        st = {a['id']: a['status'] for a in d.get('artifacts', [])}
+        need = status_data.get('applyRequires') or []
+        st = {a['id']: a['status'] for a in status_data['artifacts']}
         miss2 = [a for a in st if st[a] not in ('done', 'skipped')]
         ok('V5.2', f"required artifacts 齐备（applyRequires={need}）") if not miss2 \
             else err('V5.2', f'未完成 artifact: {miss2}')

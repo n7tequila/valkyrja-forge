@@ -317,10 +317,12 @@ openspec init --tools claude    # 在目标产品仓库内执行
 openspec init --tools codex
 ```
 
+OpenSpec 2.4.1 已验证项目级技能安装：上面的 init 命令追加 `--scope project`。不支持此参数的旧 CLI 沿用原命令。最低支持版本仍为 1.9.0；实测范围见兼容说明。
+
 `openspec init` 按当前 profile 生成官方 workflow 技能。官方 `core` profile **不含
 `verify`**；完整闭环请用 `openspec config profile` 选择包含 propose、apply、verify、
-sync、archive 的自定义工作流集合，再在产品仓运行 `openspec update`。这是用户显式
-配置选择，技能不静默修改全局 profile。宿主路径与调用映射见
+sync、archive 的自定义工作流集合，再在产品仓运行 `openspec update`。运行 init 或 update 前先核对迁移与清理范围，
+项目级安装也可能影响全局 profile 和旧提示词。宿主路径与调用映射见
 [OpenSpec 兼容说明](valk/skills/valkyrja-spec/references/openspec-compatibility.md)。
 
 ---
@@ -372,8 +374,8 @@ valkyrja-forge/
 
 - `valkyrja-prd` 已用真实项目验证，产出的 PRD 质量可直接进入下游开发。
 - `valkyrja-spec` 的协议已经过多轮评审与修订，格式契约均已对 OpenSpec 实测验证
-  （验证区间 [1.9, 2.0]：`Sources:` 行不触发 validate、能随合并进入主 spec、
-  可机读提取、嵌套 capability 归档保持完整路径）。
+  （[实测版本](valk/skills/valkyrja-spec/references/openspec-compatibility.md)）。`Sources:` 行不触发 validate、能随合并进入主 spec、
+  可机读提取、嵌套 capability 归档保持完整路径。
   **整条流水线已在真实项目完成首次端到端运行（含归档、V6 八块分账首跑与全量复审修复）。**
 
 后续计划：

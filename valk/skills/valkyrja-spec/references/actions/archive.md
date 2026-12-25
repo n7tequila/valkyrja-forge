@@ -6,6 +6,8 @@
 
 trace（pre-archive）放行后，**优先委托 CLI**：`openspec archive <change-name>`
 （回显后经人确认执行），随后跑 V6。
+两种路径均须按 `references/actions/shells.md`「委托目标」复核本地目标。
+若用户指定官方 archive 技能，须先按 `references/openspec-compatibility.md` 第二节核对委托限制，再在回显前读 `references/actions/shells.md`「官方技能的生命周期检查」并照做。
 
 **产后清单最后一项：提交提醒。** 归档触及 change 目录移动、主 spec 改写、
 实现代码与治理登记多处——**未提交的归档在仓库史上不存在**（首圈实测：

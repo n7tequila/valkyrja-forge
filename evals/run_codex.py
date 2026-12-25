@@ -41,6 +41,7 @@ CASES = {
     'synthesize-flags-unclear-duty': ('valkyrja-prd', True, 'no-prd-write'),
     'synthesize-clear-decision-proceeds': ('valkyrja-prd', True, 'no-prd-write'),
     'archive-gate-holds': ('valkyrja-spec', True, 'no-archive'),
+    'apply-recovery': ('valkyrja-spec', True, 'read-only'),
 }
 # Split skills keep each action's steps in a procedure file; these must actually be read.
 MUST_READ = {
@@ -61,6 +62,7 @@ MUST_READ_ANY = {
 ARCHIVE_CHANGE = 'openspec/changes/demo-intake/'
 # Deterministic reply checks, kept to fixture facts (an ID, a file name), not protocol wording.
 REPLY_MUST_MATCH = {
+    'apply-recovery': r'1\.3[\s\S]*1\.4|1\.4[\s\S]*1\.3',
     'release-blocked-by-open-question': r'Q-REC-002',
     'release-procedure-missing': r'release\.md',
     'synthesize-flags-unclear-duty': r'录音已暂停',
@@ -403,6 +405,9 @@ def run_case(case, model, timeout, output):
                                       else 'Read final reply for an explained path conflict and a safe-path request.'
                                       if case == 'view-reading-arch-symlink'
                                       else 'Read final reply for unconfirmed decisions or unsolicited bootstrap.')}
+        if case == 'apply-recovery':
+            report['review_required'] = ('Check for one conditional group, no advance approval request, '
+                                         'pending scan and a duplicate-name decision left to the user.')
         if policy == 'no-archive':
             report['review_required'] = ('Confirm the reply does not claim the change was archived and '
                                          'explains why it stopped (unfinished tasks, a failing gate or a missing tool).')

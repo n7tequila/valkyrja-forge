@@ -152,7 +152,9 @@ class PackagingTests(unittest.TestCase):
                     self.assertGreater(size, SKILL_BYTE_BUDGET,
                                        'fits now: remove it from BUDGET_MIGRATION_PENDING')
                 else:
-                    self.assertLessEqual(size, SKILL_BYTE_BUDGET)
+                    # Codex 0.180.0 插件调用实测在 8,000 字节截断，给入口预留余量。
+                    budget = 7_600 if name == 'valkyrja-spec' else SKILL_BYTE_BUDGET
+                    self.assertLessEqual(size, budget)
 
     def test_split_skills_end_with_their_truncation_sentinel(self):
         # 截断哨兵：开头只提示，完整标记只在最后一行出现一次（docs/design/multi-host.md D8）。
@@ -166,11 +168,26 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual(text.rstrip('\n').splitlines()[-1], marker)
                 self.assertEqual(text.count(marker), 1)
 
+    def test_spec_workflow_entrypoints_and_sentinel(self):
+        root = ROOT / 'valk/skills/valkyrja-spec'
+        workflow = (root / 'references/workflow.md').read_text()
+        marker = 'valkyrja-spec:workflow:end'
+        self.assertEqual(workflow.rstrip().splitlines()[-1], marker)
+        self.assertEqual(workflow.count(marker), 1)
+        self.assertIn('## 意图路由', workflow)
+        for path in (ROOT / 'valk/commands/spec.md', root / 'references/cross-host.md'):
+            with self.subTest(path=path):
+                self.assertIn('references/workflow.md', path.read_text())
+
     def test_action_procedures_are_reachable_from_the_main_file(self):
         # 路由指向的规程必须存在；references/actions/ 里的每份规程都要能从主文件到达。
         for skill in sorted((ROOT / 'valk/skills').glob('*/SKILL.md')):
             root = skill.parent
-            mentioned = set(ACTION_REFERENCE.findall(skill.read_text()))
+            entry = skill.read_text()
+            if root.name == 'valkyrja-spec':
+                self.assertIn('先完整读取本技能的 `references/workflow.md`', entry)
+                entry += (root / 'references/workflow.md').read_text()
+            mentioned = set(ACTION_REFERENCE.findall(entry))
             present = {str(p.relative_to(root)) for p in (root / 'references/actions').glob('*.md')}
             with self.subTest(skill=root.name):
                 self.assertEqual(sorted(mentioned - present), [], 'routed procedure missing')

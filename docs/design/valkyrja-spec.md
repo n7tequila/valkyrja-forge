@@ -208,6 +208,7 @@ verify 缺失没有任何替代——闭环会缺「代码 ↔ artifacts」一�
 | **Apply 连续执行与恢复（2026-12-25，真实运行）** | 试点仓人工验收暂挂后，逐项改写规划、提交、再授权。先确认执行范围、后发现已知依赖冲突，又改了一轮规划 | `references/actions/shells.md` 明确同次委托范围和恢复条件，暂停时集中盘点依赖与裁决。脱敏用例见 `evals/apply-recovery/`，多轮复跑方法见 `evals/README.md` |
 | **安装影响与 Apply 边界（2026-12-25，外部评审、真实运行）** | 项目级安装仍可能改用户配置。trace 放行时官方指令仍可能包含额外动作或配置错误。恢复建议曾在裁决前要求分批开工 | 兼容说明区分安装和迁移，真实 CLI 测试隔离用户目录。委托官方技能前核对生命周期指令，交接及返工传递限制，待裁决时仅提供条件性安排。详见 `references/actions/shells.md` 与 `references/cross-host.md` |
 | **委托目标与交接（2026-12-25，外部评审、真实运行）** | 本地与外部 store 的同名 change 均可返回 ready，原门禁只核本地。接手方缺少核对现场的依据 | V1.2 绑定本地物理根和 change。交出与恢复携带基准和工作区信息。归档兼容说明区分官方内联合并能力与 valk 委托限制 |
+| **Codex 主提示词截断（2026-12-26，真实运行反馈）** | 调用 spec 时出现正文截断警告 | Codex 0.180.0 插件调用实测仅注入前 8,000 字节。入口保留宪法、确认原则及 trace 摘要，自动读取 workflow.md 获取路由与动作清单。spec 整文件维护预算收紧至 7,600 字节。 |
 
 其中「首个 change 评审」一行的两项产出是这份记录里最值钱的部分：
 
@@ -229,16 +230,17 @@ SKILL.md 曾达 685 行（超出 Claude Code 对 SKILL.md 的 ~500 行建议值�
 
 | 文件 | 内容 | 何时加载 |
 |---|---|---|
-| `SKILL.md`（约 590 行） | 宪法、术语与集合、启动仪式、三契约摘要、意图路由、确认、各动作流程的触发点与结论、对外接口 | 每次调用 |
-| `references/trace-contract.md`（190 行） | 契约二/三完整规则与算法、V1–V6 检查清单 | 执行 trace / check 时 |
-| `references/openspec-compatibility.md`（128 行） | 环境前提条件分支、归档路径、config 注入、官方 skill 冲突缓释、实测行为清单 | 前提检测异常 / 归档 / 写 config 时 |
+| `SKILL.md` | 宪法、宿主适配、trace 摘要、确认原则与规程入口 | 每次调用 |
+| `references/workflow.md` | 术语与集合、启动仪式、契约摘要、意图路由、特权确认清单与对外接口 | 进入技能后完整读取，读不全时停止受影响的动作 |
+| `references/actions/` | 各动作的执行步骤和停止条件 | 根据意图路由表读取 |
+| `references/trace-contract.md` | 契约二/三完整规则与算法、V1–V6 检查清单 | 执行 trace / check 时 |
+| `references/openspec-compatibility.md` | 环境前提条件分支、归档路径、config 注入、官方 skill 冲突缓释、实测行为清单 | 前提检测异常 / 归档 / 写 config 时 |
 | `references/cross-host.md` | 交出 apply、偏差归口、review 与返工回流 | 交给另一宿主 / 复审 / 实施中遇到疑似规格空缺或契约冲突时 |
 | `references/planning-rules.md` | FRID 集合的理由、baseline 判定细则、decompose 与交接段、规划自检细则、rebaseline 图示与理由 | 执行 baseline / decompose / propose / rebaseline 时 |
 
 切分原则：**摘要留在 SKILL.md，判定细节进 reference**——路由与确认阶段
 需要知道「有这条规则」，只有真正执行判定时才需要「规则的完整形式」。
-每个 reference 头部写明「何时读本文件」，并带**三载体同步提醒**
-（SKILL.md / reference / 技能内 `tools/trace.py` 同源，改一处必须改三处）。
+V1–V6 检查项按 `references/trace-contract.md` 头部的三载体同步提醒维护。
 
 ## 10. 未验证区域（诚实清单）
 
@@ -269,7 +271,7 @@ RENAMED 分支已有合成夹具回归（18 场景）。以下仍未在真实数
 | 风险驱动的复审建议：覆盖 SEC/NFR、引用共享契约、capability 退休 | 从磁盘现算，不设可手填（可被调低）的风险等级 |
 | 复审方只读、不改代码；不拿实施方的自评当证据；每次真实复审在 tasks.md 留复审组 | review 动作 |
 
-细则在 `valk/skills/valkyrja-spec/references/cross-host.md`；SKILL.md 只留摘要与路由。
+跨宿主动作由 `references/workflow.md` 路由，细则见 `valk/skills/valkyrja-spec/references/cross-host.md`。
 
 **否决**
 

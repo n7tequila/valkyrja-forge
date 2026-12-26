@@ -3,7 +3,7 @@
 > **何时读本文件**：会话启动的前提检测发现缺 workflow 或宿主入口来源不明、准备归档、
 > 写 `openspec/config.yaml` 注入、宿主没给出技能路径而要定位 trace.py、
 > 或遇到官方 skill 行为与本技能门禁冲突时。
-> SKILL.md 只保留检测清单与结论；条件分支与理由在这里。
+> 检测入口见 [workflow.md](workflow.md)「前提检测」，执行清单见 [preflight.md](actions/preflight.md)。
 >
 > 以下行为均为对 OpenSpec **v1.9.0 实测确认**，非文档推断；
 > 标注 (1.10.0) 的条目在 v1.10.0 上补测，标注 (2.0.0) 的在 v2.0.0 上实测（2026-11-13）。
